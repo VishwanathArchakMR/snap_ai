@@ -1,4 +1,4 @@
-# Snap.AI — Private local vision workspace
+# Snap.AI — Local vision and conversation workspace
 
 **Snap. Ask. Understand.**
 
@@ -14,6 +14,12 @@ node services/ai-service/server.mjs
 
 Open http://127.0.0.1:8002 and enter the access code printed in your terminal. Set SNAP_ACCESS_CODE to a private code of at least 24 characters if you need a stable code across restarts. Select a PNG or JPEG (up to 5 MB), optionally ask a question, and analyze it. Default mode checks image header dimensions and size; it does not perform semantic recognition. No image is saved by the application. Optional session history retains result text, questions and metadata in memory only (up to 20 entries); clear it or sign out to delete it. Sessions expire after eight hours, and restart clears all sessions.
 
+## Persistent accounts and chat
+
+Unlock using the terminal access code, create a local account, sign out, then sign in using the username and password. Passwords are salted and hashed with scrypt. Accounts and saved text conversations persist in `.snap-ai/accounts.json` (override the directory with `SNAP_DATA_DIR`). The JSON store is local, not encrypted at rest, and intended for one server process only. Do not share the data directory. It is excluded from Git. Delete individual conversations or delete the account in the UI; backups and filesystem remnants are outside application deletion control.
+
+Set `SNAP_CHAT_MODEL` (or reuse `SNAP_VISION_MODEL`) and `OPENAI_API_KEY` for chat. Each turn requires consent to send recent context (up to 12 previous messages) to the provider and persist the user/assistant pair. No image is retained or passed into text chat. Without a configured model, chat returns an explicit unavailable error. Existing guest image analysis still works. Up to 20 accounts, 20 conversations per account and 20 turns per conversation are supported. The local request quota is shared by vision and chat.
+
 ### Optional real AI vision
 
 Set OPENAI_API_KEY and SNAP_VISION_MODEL to your own server-side key and an image-input-capable Responses API model (see provider documentation). For local environment files, use Node's `--env-file=.env` flag. Do not commit keys. The browser must explicitly opt in before an image is transmitted. Provider processing and billing may apply; local no-storage behavior does not guarantee provider retention rules.
@@ -22,7 +28,7 @@ Set OPENAI_API_KEY and SNAP_VISION_MODEL to your own server-side key and an imag
 node --env-file=.env services/ai-service/server.mjs
 ```
 
-The server binds only to loopback; do not deploy it publicly until multi-user authentication, distributed quotas, abuse controls, TLS and privacy review are implemented. The local access gate is not production account authentication. Five failed logins per minute and 30 analysis attempts per rolling hour are limited globally per server process.
+The server binds only to loopback; do not deploy it publicly until production-grade authentication, distributed quotas, abuse controls, TLS and privacy review are implemented. The local access gate is not production account authentication. Five failed logins per minute and 30 analysis attempts per rolling hour are limited globally per server process.
 
 ## Test
 
@@ -46,8 +52,8 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 ## Development sequence
 
 1. Image analysis vertical slice (previous CI passed).
-2. Local access code, expiring sessions, request quotas and opt-in in-memory history (implemented; new CI pending).
-3. Add durable user accounts, secure storage and authenticated multi-turn conversations.
+2. Local access code, expiring sessions, request quotas and opt-in in-memory history (CI passed).
+3. Persistent local accounts, isolated text conversations, consent and deletion controls (implemented; CI pending).
 4. Add evidence-grounded recommendations and evaluation.
 5. Integrate the planned Next.js and Flutter clients.
 6. Only then activate multi-service Docker, deployment and monitoring workflows.

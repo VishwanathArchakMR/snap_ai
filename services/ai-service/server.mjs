@@ -5,6 +5,8 @@ import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {analyze,InputError,MAX_BYTES} from './src/analysis/vision.mjs';
 import {createAccess} from './src/access.mjs';
+import {createStore,AccountError} from './src/accounts.mjs';
+import {reply} from './src/chat.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
@@ -18,8 +20,9 @@ async function readJson(req,limit){
   if(!body||typeof body!=='object'||Array.isArray(body))throw new RequestError(400,'Invalid request.');
   return body;
 }
-export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit=30}={}) {
+export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit=30,dataDir}={}) {
   const access=createAccess({passcode,now,hourlyLimit});
+  const accounts=createStore({dir:dataDir,now});
   let busy=false;
   return http.createServer({requestTimeout:40000,headersTimeout:10000},async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -37,6 +40,17 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
     try{
+      if(req.method==='POST'&&path==='/api/v1/account/login'){
+        const body=await readJson(req,4096);
+        if(!access.allowed())return json(429,{error:'Too many login attempts. Try later.'});
+        const user=accounts.authenticate(body.username,body.password);
+        if(!user){access.reject();return json(401,{error:'Invalid username or password.'});}
+        const old=access.session(req.headers.cookie);if(old)access.logout(old.id);
+        const out=access.issue(user);
+        if(out.status!==200)return json(out.status,{error:'Too many active sessions.'});
+        res.setHeader('Set-Cookie','snap_session='+out.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+out.maxAge);
+        return json(200,{authenticated:true,user});
+      }
       if(req.method==='POST'&&path==='/api/v1/login'){
         const body=await readJson(req,2048),out=access.login(body.code);
         if(out.status!==200)return json(out.status,{error:out.status===429?'Too many attempts or sessions. Try later.':'Invalid access code.'});
@@ -45,8 +59,53 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         return json(200,{authenticated:true});
       }
       const session=access.session(req.headers.cookie);
-      if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session});
+      if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
+      const user=session.value.user;
+      if(req.method==='POST'&&path==='/api/v1/account/register'){
+        if(user)return json(409,{error:'Sign out before creating another account.'});
+        const body=await readJson(req,4096);
+        const created=accounts.register(body.username,body.password);
+        return json(201,{user:created});
+      }
+      if(path?.startsWith('/api/v1/conversations')||path==='/api/v1/account/delete'){
+        if(!user)return json(403,{error:'Sign in to a persistent local account first.'});
+        if(req.method==='GET'&&path==='/api/v1/conversations')return json(200,{items:accounts.list(user.id)});
+        if(req.method==='POST'&&path==='/api/v1/conversations'){
+          const body=await readJson(req,4096);return json(201,accounts.createConversation(user.id,body.title));
+        }
+        if(req.method==='POST'&&path==='/api/v1/account/delete'){
+          const body=await readJson(req,4096);
+          if(busy)return json(409,{error:'Wait for active analysis to finish.'});
+          if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
+          if(!accounts.authenticate(user.username,body.password)){access.reject();return json(401,{error:'Invalid password.'});}
+          accounts.removeAccount(user.id);access.logoutUser(user.id);
+          res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+          return json(200,{deleted:true});
+        }
+        const match=/^\/api\/v1\/conversations\/([a-f0-9]{32})(?:\/(message|delete))?$/.exec(path);
+        if(!match)return json(404,{error:'Not found.'});
+        const [,cid,action]=match;
+        if(req.method==='GET'&&!action)return json(200,accounts.get(user.id,cid));
+        if(req.method==='POST'&&action==='delete'){
+          await readJson(req,2048);if(busy)return json(409,{error:'Wait for active analysis to finish.'});
+          accounts.remove(user.id,cid);return json(200,{deleted:true});
+        }
+        if(req.method==='POST'&&action==='message'){
+          if(busy)return json(429,{error:'An analysis is already running.'});
+          busy=true;
+          try{
+            const body=await readJson(req,16384),conversation=accounts.get(user.id,cid);
+            if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
+            if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+            if(!access.charge())return json(429,{error:'Hourly analysis limit reached.'});
+            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent},{env,fetchImpl});
+            if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
+            return json(200,accounts.append(user.id,cid,body.message.trim(),answer));
+          }finally{busy=false;}
+        }
+        return json(404,{error:'Not found.'});
+      }
       if(req.method==='GET'&&path==='/api/v1/history')return json(200,{items:session.value.history});
       if(req.method==='POST'&&path==='/api/v1/logout'){
         await readJson(req,2048);access.logout(session.id);
@@ -66,11 +125,11 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(body.remember===true&&access.session(req.headers.cookie))access.remember(session.value,result,body.question||'');
         return json(200,result);
       }finally{busy=false;}
-    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
+    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const port=Number(process.env.PORT||8002);
   const passcode=process.env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex');
-  createServer({passcode}).listen(port,'127.0.0.1',()=>{console.log('Snap AI local pilot: http://127.0.0.1:'+port);if(!process.env.SNAP_ACCESS_CODE)console.log('Local access code (keep private): '+passcode);});
+  createServer({passcode,dataDir:process.env.SNAP_DATA_DIR||resolve('.snap-ai')}).listen(port,'127.0.0.1',()=>{console.log('Snap AI local pilot: http://127.0.0.1:'+port);if(!process.env.SNAP_ACCESS_CODE)console.log('Local access code (keep private): '+passcode);});
 }

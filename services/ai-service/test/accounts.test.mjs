@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from '../server.mjs';
+import {createStore} from '../src/accounts.mjs';
+const passcode='test-local-access-code-123456',password='test-password-123456';
+test('hashed accounts and conversation persistence across store restart',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'snap-test-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const a=createStore({dir});const u=a.register('alice',password);const c=a.createConversation(u.id,'First');a.append(u.id,c.id,'hello','hi');
+ const raw=await readFile(join(dir,'accounts.json'),'utf8');assert.equal(raw.includes(password),false);
+ const b=createStore({dir});assert.equal(b.authenticate('alice','wrong-password-123'),null);assert.equal(b.authenticate('alice',password).id,u.id);assert.equal(b.get(u.id,c.id).messages.length,2);
+ const v=b.register('bob',password);assert.throws(()=>b.get(v.id,c.id),e=>e.status===404);b.removeAccount(u.id);assert.equal(createStore({dir}).authenticate('alice',password),null);
+});
+test('HTTP accounts, consent, context, ownership and deletion',async t=>{
+ const inputs=[];const s=createServer({passcode,env:{OPENAI_API_KEY:'test',SNAP_CHAT_MODEL:'test'},fetchImpl:async(url,opts)=>{inputs.push(JSON.parse(opts.body));return {ok:true,json:async()=>({output:[{type:'message',content:[{type:'output_text',text:'Mock reply'}]}]})};}});
+ await new Promise(resolve=>s.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>s.close(resolve)));const base='http://127.0.0.1:'+s.address().port;
+ const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)});
+ const cookie=res=>res.headers.get('set-cookie').split(';')[0];
+ assert.equal((await post('/api/v1/account/register',{username:'alice',password})).status,401);
+ const guest=cookie(await post('/api/v1/login',{code:passcode}));
+ for(const username of ['alice','bob'])assert.equal((await post('/api/v1/account/register',{username,password},guest)).status,201);
+ const alice=cookie(await post('/api/v1/account/login',{username:'alice',password}));
+ const bob=cookie(await post('/api/v1/account/login',{username:'bob',password}));
+ const c=await (await post('/api/v1/conversations',{title:'Notes'},alice)).json();const path='/api/v1/conversations/'+c.id;
+ assert.equal((await fetch(base+path,{headers:{cookie:bob}})).status,404);
+ assert.equal((await post(path+'/message',{message:'hello'},alice)).status,400);assert.equal(inputs.length,0);
+ assert.equal((await post(path+'/message',{message:'hello',consent:true},alice)).status,200);
+ assert.equal((await post(path+'/message',{message:'follow-up',consent:true},alice)).status,200);
+ assert.equal(inputs[1].input.length,3);assert.equal(inputs[1].input[0].content,'hello');assert.equal(inputs[1].store,false);
+ assert.equal((await post(path+'/delete',{},bob)).status,404);
+ assert.equal((await post('/api/v1/account/delete',{password},alice)).status,200);
+ assert.equal((await fetch(base+path,{headers:{cookie:alice}})).status,401);
+});

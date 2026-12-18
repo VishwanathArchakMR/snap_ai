@@ -1,0 +1,68 @@
+import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
+import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';
+import {join} from 'node:path';
+
+export class AccountError extends Error {constructor(status,message){super(message);this.status=status;}}
+const fail=(status,message)=>{throw new AccountError(status,message);};
+const id=()=>randomBytes(16).toString('hex');
+const normalize=value=>typeof value==='string'?value.trim().toLowerCase():'';
+const validUser=value=>/^[a-z0-9][a-z0-9_-]{2,31}$/.test(value);
+const validPassword=value=>typeof value==='string'&&value.length>=12&&value.length<=128;
+const derive=(password,salt)=>scryptSync(password,Buffer.from(salt,'hex'),64);
+const dummySalt='00000000000000000000000000000000';
+export function createStore({dir,now=Date.now}={}){
+  const path=dir?join(dir,'accounts.json'):null;
+  let state={version:1,users:[]};
+  if(path){
+    mkdirSync(dir,{recursive:true,mode:0o700});
+    try{state=JSON.parse(readFileSync(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+    if(state.version!==1||!Array.isArray(state.users))throw new Error('Unsupported local account store.');
+  }
+  function commit(next){
+    if(path){
+      const tmp=path+'.'+id()+'.tmp';
+      try{writeFileSync(tmp,JSON.stringify(next),{mode:0o600,flag:'wx'});renameSync(tmp,path);}
+      catch(e){try{unlinkSync(tmp);}catch{}throw e;}
+    }
+    state=next;
+  }
+  const lookup=(state,user)=>state.users.find(x=>x.id===user);
+  const userFor=(user)=>lookup(state,user)||fail(404,'Account not found.');
+  const conversationFor=(state,user,cid)=>lookup(state,user)?.conversations.find(x=>x.id===cid)||fail(404,'Conversation not found.');
+  function register(username,password){
+    username=normalize(username);
+    if(!validUser(username)||!validPassword(password))fail(400,'Use a 3–32 character username and a 12–128 character password.');
+    if(state.users.length>=20)fail(409,'Local account limit reached.');
+    if(state.users.some(x=>x.username===username))fail(409,'Username unavailable.');
+    const salt=id(),u={id:id(),username,salt,passwordHash:derive(password,salt).toString('hex'),conversations:[]};
+    const next=structuredClone(state);next.users.push(u);commit(next);
+    return {id:u.id,username:u.username};
+  }
+  function authenticate(username,password){
+    username=normalize(username);
+    if(!validUser(username)||!validPassword(password))return null;
+    const u=state.users.find(x=>x.username===username);
+    const candidate=derive(password,u?.salt||dummySalt);
+    if(!timingSafeEqual(candidate,u?Buffer.from(u.passwordHash,'hex'):Buffer.alloc(64))||!u)return null;
+    return {id:u.id,username:u.username};
+  }
+  function createConversation(user,title){
+    const u=userFor(user);
+    if(u.conversations.length>=20)fail(409,'Conversation limit reached. Delete an old conversation.');
+    if(typeof title!=='string'||!title.trim()||title.length>100)fail(400,'Title must be 1–100 characters.');
+    const c={id:id(),title:title.trim(),updatedAt:new Date(now()).toISOString(),messages:[]};
+    const next=structuredClone(state);lookup(next,user).conversations.unshift(c);commit(next);return structuredClone(c);
+  }
+  function list(user){return userFor(user).conversations.map(({id,title,updatedAt,messages})=>({id,title,updatedAt,turns:messages.length/2})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));}
+  function get(user,cid){return structuredClone(conversationFor(state,user,cid));}
+  function append(user,cid,message,answer){
+    const c=conversationFor(state,user,cid);
+    if(c.messages.length>=40)fail(409,'Conversation is full. Start a new one.');
+    const next=structuredClone(state),target=conversationFor(next,user,cid);
+    target.messages.push({role:'user',text:message},{role:'assistant',text:answer});
+    target.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(target);
+  }
+  function remove(user,cid){conversationFor(state,user,cid);const next=structuredClone(state),u=lookup(next,user);u.conversations=u.conversations.filter(c=>c.id!==cid);commit(next);}
+  function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);commit(next);}
+  return {register,authenticate,createConversation,list,get,append,remove,removeAccount};
+}
