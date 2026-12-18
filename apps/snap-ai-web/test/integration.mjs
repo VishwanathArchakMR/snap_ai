@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+const code='integration-test-access-123456789',dir=await mkdtemp(join(tmpdir(),'snap-web-'));
+const children=[];function start(args,env){const child=spawn(process.execPath,args,{env:{...process.env,...env},stdio:'inherit'});children.push(child);return child;}
+async function wait(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,300));}throw Error('Server did not start: '+url);}
+try{
+ start(['../../services/ai-service/server.mjs'],{PORT:'8002',SNAP_ACCESS_CODE:code,SNAP_DATA_DIR:dir,OPENAI_API_KEY:'',SNAP_VISION_MODEL:''});
+ await wait('http://127.0.0.1:8002/health');
+ start(['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3000'],{});
+ const root='http://127.0.0.1:3000';await wait(root);
+ assert.match(await (await fetch(root)).text(),/SNAP/);
+ const api=root+'/bridge/api/v1/';const post=(path,body,cookie='',origin=root)=>fetch(api+path,{method:'POST',headers:{'content-type':'application/json',cookie,origin},body:JSON.stringify(body)});
+ assert.equal((await post('login',{code},'','https://invalid.example')).status,403);
+ assert.equal((await post('recommendations',{query:'wifi router'})).status,401);
+ const auth=await post('login',{code});assert.equal(auth.status,200);const cookie=auth.headers.get('set-cookie').split(';')[0];assert.ok(cookie.startsWith('snap_session='));
+ const search=await post('recommendations',{query:'wifi router'},cookie);assert.equal(search.status,200);assert.equal((await search.json()).results[0].id,'wifi-troubleshooting');
+ assert.equal((await fetch(root+'/bridge/api/v1/unknown',{headers:{cookie}})).status,404);
+ const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=';
+ const result=await post('analyze',{image:png,remember:true},cookie);assert.equal(result.status,200);assert.equal((await result.json()).mode,'metadata');
+ assert.equal((await post('account/register',{username:'integration',password:'test-password-123456'},cookie)).status,201);
+ const login=await post('account/login',{username:'integration',password:'test-password-123456'},cookie);assert.equal(login.status,200);const account=login.headers.get('set-cookie').split(';')[0];
+ assert.equal((await post('conversations',{title:'Test chat'},account)).status,201);
+ assert.equal((await post('preferences',{categories:['technology']},account)).status,200);
+ assert.equal((await post('logout',{},account)).status,200);
+ assert.equal((await fetch(api+'history',{headers:{cookie:account}})).status,401);
+ console.log('Next.js proxy integration passed');
+}finally{await Promise.all(children.map(c=>new Promise(resolve=>{if(c.exitCode!==null||c.signalCode!==null)return resolve();c.once('exit',resolve);c.kill();})));await rm(dir,{recursive:true,force:true});}

@@ -14,6 +14,18 @@ node services/ai-service/server.mjs
 
 Open http://127.0.0.1:8002 and enter the access code printed in your terminal. Set SNAP_ACCESS_CODE to a private code of at least 24 characters if you need a stable code across restarts. Select a PNG or JPEG (up to 5 MB), optionally ask a question, and analyze it. Default mode checks image header dimensions and size; it does not perform semantic recognition. No image is saved by the application. Optional session history retains result text, questions and metadata in memory only (up to 20 entries); clear it or sign out to delete it. Sessions expire after eight hours, and restart clears all sessions.
 
+## Next.js workspace (Phase 5)
+
+Keep the backend running on port 8002. In another terminal:
+
+```sh
+cd apps/snap-ai-web
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:3000. The new responsive workspace provides Vision, Conversations, Discover, History and Settings. All API calls use a same-origin, allowlisted local proxy; the server-side AI key stays in the backend. The original browser pilot remains available at port 8002. For a production-mode **local** build use `npm run build` then `npm start`. Direct dependencies are pinned; the npm lockfile still needs to be generated and committed for reproducibility. Do not expose either service to the internet.
+
 ## Persistent accounts and chat
 
 Unlock using the terminal access code, create a local account, sign out, then sign in using the username and password. Passwords are salted and hashed with scrypt. Accounts and saved text conversations persist in `.snap-ai/accounts.json` (override the directory with `SNAP_DATA_DIR`). The JSON store is local, not encrypted at rest, and intended for one server process only. Do not share the data directory. It is excluded from Git. Delete individual conversations or delete the account in the UI; backups and filesystem remnants are outside application deletion control.
@@ -63,8 +75,9 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 1. Image analysis vertical slice (previous CI passed).
 2. Local access code, expiring sessions, request quotas and opt-in in-memory history (CI passed).
 3. Persistent local accounts, isolated text conversations, consent and deletion controls (CI passed).
-4. Local evidence-linked recommendation retrieval, preferences and fixture evaluation (implemented; CI pending).
-5. Integrate the planned Next.js and Flutter clients.
-6. Only then activate multi-service Docker, deployment and monitoring workflows.
+4. Local evidence-linked recommendation retrieval, preferences and fixture evaluation (CI passed).
+5. Next.js local workspace and API proxy (implemented; build/integration CI pending).
+6. Flutter client (planned).
+7. Only then activate multi-service Docker, deployment and monitoring workflows.
 
 Most scaffold files, model checkpoints, mobile code, microservices and infrastructure remain unimplemented. Do not run the old full-stack Makefile or Compose commands expecting a working deployment. No model has been trained or scale-tested.

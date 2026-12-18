@@ -1,9 +1,26 @@
 {
   "name": "snap-ai-web",
-  "version": "0.1.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Local browser vision pilot; Next.js integration planned",
   "scripts": {
-    "check": "node --check mvp/app.js"
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "check": "node --check mvp/app.js",
+    "test:integration": "node test/integration.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
