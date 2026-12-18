@@ -1,0 +1,62 @@
+[
+  {
+    "query": "wifi router connection",
+    "expected": "wifi-troubleshooting"
+  },
+  {
+    "query": "disk storage full",
+    "expected": "device-storage"
+  },
+  {
+    "query": "software error traceback",
+    "expected": "error-debugging"
+  },
+  {
+    "query": "OCR screenshot text",
+    "expected": "document-reading"
+  },
+  {
+    "query": "exam study revision",
+    "expected": "study-planning"
+  },
+  {
+    "query": "cook recipe ingredients",
+    "expected": "recipe-planning"
+  },
+  {
+    "query": "food label allergens",
+    "expected": "food-label"
+  },
+  {
+    "query": "compare product warranty",
+    "expected": "product-comparison"
+  },
+  {
+    "query": "laundry garment wash",
+    "expected": "care-instructions"
+  },
+  {
+    "query": "travel journey itinerary",
+    "expected": "travel-planning"
+  },
+  {
+    "query": "blurry camera photo",
+    "expected": "image-quality"
+  },
+  {
+    "query": "organize task checklist",
+    "expected": "task-planning"
+  },
+  {
+    "query": "quantum chromodynamics",
+    "expected": null
+  },
+  {
+    "query": "hemodynamic shock treatment",
+    "expected": null
+  },
+  {
+    "query": "what is the meaning of",
+    "expected": null
+  }
+]

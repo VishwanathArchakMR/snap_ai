@@ -1,4 +1,4 @@
-# Snap.AI — Local vision and conversation workspace
+# Snap.AI — Local vision, conversation and discovery workspace
 
 **Snap. Ask. Understand.**
 
@@ -19,6 +19,15 @@ Open http://127.0.0.1:8002 and enter the access code printed in your terminal. S
 Unlock using the terminal access code, create a local account, sign out, then sign in using the username and password. Passwords are salted and hashed with scrypt. Accounts and saved text conversations persist in `.snap-ai/accounts.json` (override the directory with `SNAP_DATA_DIR`). The JSON store is local, not encrypted at rest, and intended for one server process only. Do not share the data directory. It is excluded from Git. Delete individual conversations or delete the account in the UI; backups and filesystem remnants are outside application deletion control.
 
 Set `SNAP_CHAT_MODEL` (or reuse `SNAP_VISION_MODEL`) and `OPENAI_API_KEY` for chat. Each turn requires consent to send recent context (up to 12 previous messages) to the provider and persist the user/assistant pair. No image is retained or passed into text chat. Without a configured model, chat returns an explicit unavailable error. Existing guest image analysis still works. Up to 20 accounts, 20 conversations per account and 20 turns per conversation are supported. The local request quota is shared by vision and chat.
+
+## Local discovery and recommendations
+
+The discovery panel retrieves practical next steps from 12 original English-language editorial guides across technology, learning, food, shopping and everyday tasks. Ranking uses deterministic keyword/title matching and abstains on insufficient overlap. Account preferences only break relevance ties; guests can search without saving preferences. Each result includes matched terms, the original guide text, actionable steps and a local source record. This is a small curated prototype, not a trained recommender, live search, or externally verified knowledge base. Queries are not persisted or sent to a model. The image context button only copies text into an editable query; it does not analyze the image again.
+
+- Catalogue: `ai-ml/knowledge-base/databases/context/pilot-guides.json`.
+- Retrieval and preference validation: `services/ai-service/src/recommendations.mjs`.
+- Reproduce the authored fixture evaluation: `node services/ai-service/test/evaluate-recommendations.mjs`.
+- Fixtures are synthetic and authored alongside the catalogue; they check expected top results and abstention, not independent real-world accuracy.
 
 ### Optional real AI vision
 
@@ -53,8 +62,8 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 
 1. Image analysis vertical slice (previous CI passed).
 2. Local access code, expiring sessions, request quotas and opt-in in-memory history (CI passed).
-3. Persistent local accounts, isolated text conversations, consent and deletion controls (implemented; CI pending).
-4. Add evidence-grounded recommendations and evaluation.
+3. Persistent local accounts, isolated text conversations, consent and deletion controls (CI passed).
+4. Local evidence-linked recommendation retrieval, preferences and fixture evaluation (implemented; CI pending).
 5. Integrate the planned Next.js and Flutter clients.
 6. Only then activate multi-service Docker, deployment and monitoring workflows.
 

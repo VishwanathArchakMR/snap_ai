@@ -7,12 +7,12 @@ async function api(path,body){
   if(!res.ok)throw new Error(data.error||'Request failed.');
   return data;
 }
-function show(on,user=null){currentUser=on?user:null;selectedChat='';chatGeneration++;$('identity').textContent=user?user.username:'Local guest';$('registration').hidden=!!user;$('chat-panel').hidden=!user;$('chat-form').hidden=true;$('chat-delete').hidden=true;$('chat-thread').replaceChildren();$('chat-list').replaceChildren(new Option('Choose a conversation',''));$('chat-message').value='';$('chat-consent').checked=false;$('chat-status').textContent='';$('delete-password').value='';$('new-password').value='';$('register-message').textContent='';$('gate').hidden=on;$('workspace').hidden=!on;if(!on){$('image').value='';$('question').value='';$('consent').checked=false;$('remember').checked=false;$('preview').hidden=true;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=undefined;$('metadata').textContent='';$('answer').textContent='';$('history').replaceChildren();}}
+function show(on,user=null){$('recommend-query').value='';$('recommend-results').replaceChildren();$('recommend-status').textContent='';$('preferences-status').textContent='';$('preferences').hidden=!user;for(const input of $('preferences').querySelectorAll('[name=category]'))input.checked=false;currentUser=on?user:null;selectedChat='';chatGeneration++;$('identity').textContent=user?user.username:'Local guest';$('registration').hidden=!!user;$('chat-panel').hidden=!user;$('chat-form').hidden=true;$('chat-delete').hidden=true;$('chat-thread').replaceChildren();$('chat-list').replaceChildren(new Option('Choose a conversation',''));$('chat-message').value='';$('chat-consent').checked=false;$('chat-status').textContent='';$('delete-password').value='';$('new-password').value='';$('register-message').textContent='';$('gate').hidden=on;$('workspace').hidden=!on;if(!on){$('image').value='';$('question').value='';$('consent').checked=false;$('remember').checked=false;$('preview').hidden=true;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=undefined;$('metadata').textContent='';$('answer').textContent='';$('history').replaceChildren();}}
 async function history(){const data=await api('/api/v1/history');const el=$('history');el.replaceChildren();if(!data.items.length){el.textContent='No saved results in this session.';return;}for(const item of data.items){const entry=document.createElement('div');entry.className='history-item';const title=document.createElement('strong');title.textContent=item.question||'Image analysis';const text=document.createElement('p');text.textContent=new Date(item.at).toLocaleString()+' · '+item.mode+' · '+item.metadata.width+' × '+item.metadata.height;const result=document.createElement('p');result.textContent=item.answer||item.notice;entry.append(title,text,result);el.append(entry);}}
 $('login').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/v1/login',{code:$('code').value});$('code').value='';$('login-message').textContent='';show(true);await history();}catch(err){$('login-message').textContent=err.message;}});
 $('logout').addEventListener('click',async()=>{try{await api('/api/v1/logout',{});show(false);}catch(err){$('answer').textContent=err.message;}});
 $('clear').addEventListener('click',async()=>{try{await api('/api/v1/history/clear',{});await history();}catch(err){$('answer').textContent=err.message;}});
-api('/api/v1/session').then(async d=>{show(d.authenticated,d.user);if(d.authenticated){await history();if(d.user)await listChats();}}).catch(err=>$('login-message').textContent=err.message);
+api('/api/v1/session').then(async d=>{show(d.authenticated,d.user);if(d.authenticated){await history();if(d.user){await listChats();await loadPreferences();}}}).catch(err=>$('login-message').textContent=err.message);
 
 $('image').addEventListener('change',()=>{
   if(previewUrl)URL.revokeObjectURL(previewUrl);
@@ -44,7 +44,7 @@ function renderChat(c){
  $('chat-form').hidden=false;$('chat-delete').hidden=false;
 }
 $('account-login').addEventListener('submit',async e=>{
- e.preventDefault();try{const d=await api('/api/v1/account/login',{username:$('username').value,password:$('password').value});$('password').value='';$('login-message').textContent='';show(true,d.user);await history();await listChats();}catch(err){$('password').value='';$('login-message').textContent=err.message;}
+ e.preventDefault();try{const d=await api('/api/v1/account/login',{username:$('username').value,password:$('password').value});$('password').value='';$('login-message').textContent='';show(true,d.user);await history();await listChats();await loadPreferences();}catch(err){$('password').value='';$('login-message').textContent=err.message;}
 });
 $('register').addEventListener('submit',async e=>{
  e.preventDefault();try{await api('/api/v1/account/register',{username:$('new-user').value,password:$('new-password').value});$('register-message').textContent='Account created. Sign out and sign in with your new username and password.';}catch(err){$('register-message').textContent=err.message;}finally{$('new-password').value='';}
@@ -67,4 +67,37 @@ $('chat-delete').addEventListener('click',async()=>{
 $('account-delete').addEventListener('submit',async e=>{
  e.preventDefault();if(!confirm('Permanently delete this local account and its saved conversations?'))return;
  try{await api('/api/v1/account/delete',{password:$('delete-password').value});show(false);$('login-message').textContent='Local account deleted.';}catch(err){$('chat-status').textContent=err.message;}finally{$('delete-password').value='';}
+});
+
+async function loadPreferences(){
+ const generation=chatGeneration,d=await api('/api/v1/preferences');
+ if(generation!==chatGeneration||!currentUser)return;
+ for(const input of $('preferences').querySelectorAll('[name=category]'))input.checked=d.categories.includes(input.value);
+}
+$('preferences').addEventListener('submit',async e=>{
+ e.preventDefault();const generation=chatGeneration;
+ try{await api('/api/v1/preferences',{categories:[...$('preferences').querySelectorAll('[name=category]:checked')].map(x=>x.value)});if(generation===chatGeneration)$('preferences-status').textContent='Preferences saved locally.';}catch(err){if(generation===chatGeneration)$('preferences-status').textContent=err.message;}
+});
+$('use-context').addEventListener('click',()=>{
+ const question=$('question').value.trim(),answer=$('answer').textContent.trim();
+ $('recommend-query').value=(question||answer).slice(0,1000);$('recommend-query').focus();
+});
+$('recommend-form').addEventListener('submit',async e=>{
+ e.preventDefault();const generation=chatGeneration;const button=$('recommend-form').querySelector('button[type=submit]')||$('recommend-form').lastElementChild;
+ button.disabled=true;$('recommend-results').replaceChildren();$('recommend-status').textContent='Searching local catalogue…';
+ try{
+   const d=await api('/api/v1/recommendations',{query:$('recommend-query').value});
+   if(generation!==chatGeneration)return;
+   $('recommend-status').textContent=d.notice;
+   for(const guide of d.results){
+     const card=document.createElement('div');card.className='history-item';
+     const title=document.createElement('h3');title.textContent=guide.title;
+     const meta=document.createElement('p');meta.textContent=guide.category+' · matched: '+guide.matchedTerms.join(', ')+(guide.preferred?' · preferred category':'');
+     const evidence=document.createElement('p');evidence.textContent=guide.evidence;
+     const steps=document.createElement('ol');
+     for(const action of guide.actions){const li=document.createElement('li');li.textContent=action;steps.append(li);}
+     const source=document.createElement('a');source.href='/api/v1/knowledge/'+encodeURIComponent(guide.source.entryId);source.target='_blank';source.rel='noopener noreferrer';source.textContent='Local source: '+guide.source.entryId+' / '+guide.source.version;
+     card.append(title,meta,evidence,steps,source);$('recommend-results').append(card);
+   }
+ }catch(err){if(generation===chatGeneration)$('recommend-status').textContent=err.message;}finally{button.disabled=false;}
 });

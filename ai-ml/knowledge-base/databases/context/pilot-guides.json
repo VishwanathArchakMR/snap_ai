@@ -1,0 +1,270 @@
+{
+  "version": "pilot-1",
+  "language": "en",
+  "provenance": "Original Snap AI editorial starter guidance; not a live search index, professional reference, or externally validated knowledge base.",
+  "entries": [
+    {
+      "id": "wifi-troubleshooting",
+      "category": "technology",
+      "title": "Wi-Fi connection troubleshooting",
+      "tags": [
+        "wifi",
+        "wireless",
+        "internet",
+        "router",
+        "network",
+        "connection",
+        "offline"
+      ],
+      "evidence": "Determine whether the issue affects one device or all devices. Check whether Wi-Fi is enabled, reconnect to the correct network, and test a different device. If every device is affected, consult the router or internet provider's support guidance before changing network settings.",
+      "actions": [
+        "Check one device versus all devices",
+        "Reconnect to the known network",
+        "Consult the provider if the issue persists"
+      ]
+    },
+    {
+      "id": "device-storage",
+      "category": "technology",
+      "title": "Freeing device storage",
+      "tags": [
+        "storage",
+        "disk",
+        "space",
+        "full",
+        "phone",
+        "computer",
+        "files",
+        "backup"
+      ],
+      "evidence": "Open the device storage overview and identify large categories before deleting anything. Back up important files, remove downloads you no longer need, and uninstall unused apps through device settings. Avoid deleting system files.",
+      "actions": [
+        "Inspect storage usage",
+        "Back up important files",
+        "Remove only identified disposable files"
+      ]
+    },
+    {
+      "id": "error-debugging",
+      "category": "technology",
+      "title": "Investigating a software error",
+      "tags": [
+        "error",
+        "bug",
+        "exception",
+        "traceback",
+        "code",
+        "crash",
+        "debug",
+        "software",
+        "program",
+        "app"
+      ],
+      "evidence": "Capture the exact error message and the action that triggered it. Reproduce with the smallest safe input, check the relevant logs and dependency versions, and change one factor at a time. Redact tokens, passwords and private data before sharing logs.",
+      "actions": [
+        "Record exact error and reproduction steps",
+        "Inspect relevant logs and versions",
+        "Test one change at a time"
+      ]
+    },
+    {
+      "id": "document-reading",
+      "category": "learning",
+      "title": "Understanding a document or screenshot",
+      "tags": [
+        "document",
+        "screenshot",
+        "text",
+        "notes",
+        "pdf",
+        "read",
+        "summarize",
+        "extract",
+        "ocr",
+        "handwriting"
+      ],
+      "evidence": "Transcribe visible text or use OCR, then compare it with the original. Separate directly observed wording from interpretation. If a part is blurry or missing, mark it unreadable rather than inventing content.",
+      "actions": [
+        "Transcribe visible text",
+        "Check transcription against source",
+        "Mark unclear or missing text"
+      ]
+    },
+    {
+      "id": "study-planning",
+      "category": "learning",
+      "title": "Plan a focused study session",
+      "tags": [
+        "study",
+        "exam",
+        "revision",
+        "learn",
+        "student",
+        "practice",
+        "syllabus",
+        "chapter",
+        "topic"
+      ],
+      "evidence": "List the topics and choose one measurable learning objective. Work through a representative example, attempt a similar question without notes, then review the mistakes. Save difficult questions for another practice session.",
+      "actions": [
+        "Choose one learning objective",
+        "Work through an example",
+        "Practice independently and review mistakes"
+      ]
+    },
+    {
+      "id": "recipe-planning",
+      "category": "food",
+      "title": "Plan a meal from known ingredients",
+      "tags": [
+        "recipe",
+        "cook",
+        "meal",
+        "ingredients",
+        "food",
+        "dinner",
+        "kitchen",
+        "dish",
+        "pantry"
+      ],
+      "evidence": "List the ingredients you can actually identify and check dietary restrictions with the person eating. Select a recipe that matches those ingredients, verify amounts and cooking instructions, and do not assume an unknown photographed ingredient is safe to eat.",
+      "actions": [
+        "Confirm the ingredients",
+        "Check dietary requirements",
+        "Choose and verify a recipe"
+      ]
+    },
+    {
+      "id": "food-label",
+      "category": "food",
+      "title": "Read a packaged food label",
+      "tags": [
+        "nutrition",
+        "label",
+        "allergen",
+        "package",
+        "ingredient",
+        "serving",
+        "food",
+        "expiry",
+        "calories"
+      ],
+      "evidence": "Read the actual printed ingredient list, allergen statement, serving size and date information. Compare serving sizes before comparing nutrition values. A photo cannot establish unseen ingredients, safety, or exact calories for an unmeasured meal.",
+      "actions": [
+        "Read serving size and ingredient list",
+        "Check stated allergens and date",
+        "Verify unclear information on the package"
+      ]
+    },
+    {
+      "id": "product-comparison",
+      "category": "shopping",
+      "title": "Compare products using verifiable details",
+      "tags": [
+        "product",
+        "buy",
+        "compare",
+        "shopping",
+        "purchase",
+        "model",
+        "specifications",
+        "price",
+        "warranty"
+      ],
+      "evidence": "Identify the exact model or product variant from its label. Compare current specifications, warranty and total price from the manufacturer or seller. A visual match alone does not establish authenticity, compatibility or current availability.",
+      "actions": [
+        "Confirm model or variant",
+        "Compare published specifications",
+        "Check seller, warranty and total price"
+      ]
+    },
+    {
+      "id": "care-instructions",
+      "category": "everyday",
+      "title": "Interpret a household care label",
+      "tags": [
+        "laundry",
+        "wash",
+        "fabric",
+        "clothing",
+        "care",
+        "symbol",
+        "clean",
+        "garment",
+        "label"
+      ],
+      "evidence": "Locate the care label and transcribe its symbols or words. Follow the manufacturer's instructions for the material, test unfamiliar cleaning methods on an inconspicuous area, and avoid mixing cleaning chemicals.",
+      "actions": [
+        "Read the actual care label",
+        "Check material-specific guidance",
+        "Avoid unverified chemical mixtures"
+      ]
+    },
+    {
+      "id": "travel-planning",
+      "category": "everyday",
+      "title": "Plan a visit or journey",
+      "tags": [
+        "travel",
+        "trip",
+        "visit",
+        "journey",
+        "route",
+        "destination",
+        "itinerary",
+        "transport",
+        "tour"
+      ],
+      "evidence": "Identify the destination and dates, then check current transport schedules, opening hours and booking conditions using official sources. Keep alternative options if a connection or booking changes.",
+      "actions": [
+        "Confirm dates and destination",
+        "Check official schedules",
+        "Plan a fallback option"
+      ]
+    },
+    {
+      "id": "image-quality",
+      "category": "technology",
+      "title": "Improve a photo for analysis",
+      "tags": [
+        "photo",
+        "image",
+        "blur",
+        "blurry",
+        "camera",
+        "lighting",
+        "picture",
+        "focus",
+        "resolution"
+      ],
+      "evidence": "Use an evenly lit scene, hold the camera steady and include the whole object or text of interest. Retake an unclear image instead of guessing missing details. Crop unrelated personal information before sending an image to a service.",
+      "actions": [
+        "Use even lighting and steady focus",
+        "Capture the relevant object or text",
+        "Crop unrelated personal information"
+      ]
+    },
+    {
+      "id": "task-planning",
+      "category": "everyday",
+      "title": "Break down an everyday task",
+      "tags": [
+        "task",
+        "plan",
+        "organize",
+        "checklist",
+        "project",
+        "schedule",
+        "steps",
+        "workflow",
+        "goal"
+      ],
+      "evidence": "Write down the desired outcome and any constraints. Break it into small steps with an observable completion condition. Identify dependencies and review the result before marking the task complete.",
+      "actions": [
+        "Define the outcome",
+        "List dependencies and concrete steps",
+        "Verify the result"
+      ]
+    }
+  ]
+}

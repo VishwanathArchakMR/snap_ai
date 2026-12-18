@@ -7,6 +7,7 @@ import {analyze,InputError,MAX_BYTES} from './src/analysis/vision.mjs';
 import {createAccess} from './src/access.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {reply} from './src/chat.mjs';
+import {recommend,validatePreferences,getGuide} from './src/recommendations.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
@@ -62,6 +63,24 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
+      if(path==='/api/v1/preferences'){
+        if(!user)return json(403,{error:'Sign in to a persistent account to save preferences.'});
+        if(req.method==='GET')return json(200,accounts.getPreferences(user.id));
+        if(req.method==='POST'){
+          const body=await readJson(req,2048);
+          if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+          return json(200,accounts.setPreferences(user.id,validatePreferences(body)));
+        }
+      }
+      if(req.method==='POST'&&path==='/api/v1/recommendations'){
+        const body=await readJson(req,8192);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        return json(200,recommend(body.query,user?accounts.getPreferences(user.id):{categories:[]}));
+      }
+      if(req.method==='GET'&&path?.startsWith('/api/v1/knowledge/')){
+        const id=path.slice('/api/v1/knowledge/'.length);
+        return json(200,getGuide(id));
+      }
       if(req.method==='POST'&&path==='/api/v1/account/register'){
         if(user)return json(409,{error:'Sign out before creating another account.'});
         const body=await readJson(req,4096);

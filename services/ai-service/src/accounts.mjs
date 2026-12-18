@@ -63,6 +63,8 @@ export function createStore({dir,now=Date.now}={}){
     target.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(target);
   }
   function remove(user,cid){conversationFor(state,user,cid);const next=structuredClone(state),u=lookup(next,user);u.conversations=u.conversations.filter(c=>c.id!==cid);commit(next);}
+  function getPreferences(user){return structuredClone(userFor(user).preferences||{categories:[]});}
+  function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);commit(next);}
-  return {register,authenticate,createConversation,list,get,append,remove,removeAccount};
+  return {register,authenticate,createConversation,list,get,append,remove,removeAccount,getPreferences,setPreferences};
 }

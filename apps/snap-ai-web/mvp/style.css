@@ -2,3 +2,5 @@
 [hidden]{display:none!important}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}.toolbar button{width:auto;padding:10px 14px}#gate{max-width:560px;margin:30px auto}#code{width:100%;padding:12px;background:#09131e;color:#eaf4ff;border:1px solid #476177;border-radius:8px;margin-bottom:16px}.history-item{border-top:1px solid #334b60;padding:14px 0;overflow-wrap:anywhere}.history-item p{white-space:pre-wrap;margin:5px 0}
 
 #gate form+form,#registration,#chat-panel{margin-top:20px}input:not([type=checkbox]):not([type=file]),select{width:100%;padding:12px;color:#eaf4ff;background:#09131e;border:1px solid #476177;border-radius:8px;margin-bottom:12px}#chat-panel form{margin:12px 0}#chat-delete,#account-delete button{background:#6b3441;color:white}#chat-thread p{overflow-wrap:anywhere}
+
+#recommend-panel{margin-bottom:18px}#recommend-panel form{margin:16px 0}#recommend-panel button+button{margin-top:8px}#use-context{background:#20374b;color:#bce8e3}#recommend-panel a{color:#72e6ca}fieldset{border:1px solid #334b60;border-radius:8px;margin-bottom:12px}#recommend-panel li{margin:6px 0}
