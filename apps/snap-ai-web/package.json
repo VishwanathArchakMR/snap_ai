@@ -1,0 +1,9 @@
+{
+  "name": "snap-ai-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local browser vision pilot; Next.js integration planned",
+  "scripts": {
+    "check": "node --check mvp/app.js"
+  }
+}

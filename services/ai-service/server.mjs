@@ -14,6 +14,8 @@ export function createServer({env=process.env,fetchImpl=fetch}={}) {
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob: data:; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'");
     const json=(status,payload)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(payload));};
+    const host=req.headers.host||'';
+    if(!/^(?:127\.0\.0\.1|localhost)(?::\d{1,5})?$/.test(host)) return json(403,{error:'Local host required.'});
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health') return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL)});
     if(req.method==='GET'&&assets.has(path)){
