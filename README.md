@@ -1,249 +1,55 @@
-# Snap.AI 📸🤖
+# Snap.AI — Vision pilot
 
-> A billion-user-scale, cloud-native AI-powered platform combining image recognition, real-time chat, and intelligent recommendations.
+**Snap. Ask. Understand.**
 
-## 🌟 Overview
+Snap AI is an AI-powered image understanding and communication platform in development. The original repository established a broad microservices architecture, but nearly all source files were empty. This milestone implements the first end-to-end vertical slice without claiming the rest is operational.
 
-Snap.AI is a next-generation multi-service platform designed for massive scale, leveraging microservices architecture to deliver:
+## Run locally
 
-- **AI-Powered Image Recognition**: Advanced computer vision and ML models for instant image analysis
-- **Real-Time Communication**: WebSocket-based chat with AI assistant integration
-- **Intelligent Recommendations**: Personalized content delivery using collaborative filtering
-- **Multi-Platform Support**: Web (Next.js), Mobile (Flutter), and Backend (Node.js) services
+Node.js 22 or newer. No package installation needed for the pilot.
 
-## 🏗️ Architecture
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     Load Balancer / CDN                     │
-└─────────────────────────────────────────────────────────────┘
-                              │
-              ┌───────────────┼───────────────┐
-              │               │               │
-    ┌─────────▼────────┐ ┌───▼────────┐ ┌───▼──────────┐
-    │   Next.js Web    │ │  Flutter   │ │   API        │
-    │   Frontend       │ │  Mobile    │ │   Gateway    │
-    └──────────────────┘ └────────────┘ └───┬──────────┘
-                                             │
-              ┌──────────────────────────────┼──────────────┐
-              │                              │              │
-    ┌─────────▼────────┐        ┌───────────▼────┐  ┌──────▼─────────┐
-    │  Auth Service    │        │  Image Service │  │  Chat Service  │
-    │  (Node.js)       │        │  (Node.js+AI)  │  │  (Node.js+WS)  │
-    └──────────────────┘        └────────────────┘  └────────────────┘
-              │                          │                    │
-    ┌─────────▼────────┐        ┌───────▼────────┐  ┌────────▼────────┐
-    │   PostgreSQL     │        │   S3/Storage   │  │   Redis Cache   │
-    └──────────────────┘        └────────────────┘  └─────────────────┘
+```sh
+node services/ai-service/server.mjs
 ```
 
-### Services
+Open http://127.0.0.1:8002. Select a PNG or JPEG (up to 5 MB), optionally ask a question, and analyze it. Default mode checks image header dimensions and size; it does not perform semantic recognition. No image is saved by the application.
 
-- **API Gateway**: Request routing, rate limiting, authentication
-- **Auth Service**: JWT-based authentication, OAuth integration
-- **Image Service**: AI/ML image processing, classification, object detection
-- **Chat Service**: WebSocket real-time messaging, AI chatbot
-- **Recommendation Service**: Personalized content recommendations
-- **Web Frontend**: Next.js SSR/SSG application
-- **Mobile App**: Flutter cross-platform mobile application
+### Optional real AI vision
 
-## 🚀 Quick Start
+Set OPENAI_API_KEY and SNAP_VISION_MODEL to your own server-side key and an image-input-capable Responses API model (see provider documentation). For local environment files, use Node's `--env-file=.env` flag. Do not commit keys. The browser must explicitly opt in before an image is transmitted. Provider processing and billing may apply; local no-storage behavior does not guarantee provider retention rules.
 
-### Prerequisites
-
-- Node.js >= 18.x
-- Docker & Docker Compose
-- Flutter SDK >= 3.x (for mobile development)
-- PostgreSQL >= 14.x
-- Redis >= 7.x
-
-### Local Development Setup
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/VishwanathArchakMR/snap_ai.git
-   cd snap_ai
-   ```
-
-2. **Configure environment variables**
-   ```bash
-   # Copy example env files
-   cp .env.example .env
-   cp services/auth/.env.example services/auth/.env
-   cp services/image/.env.example services/image/.env
-   cp services/chat/.env.example services/chat/.env
-   ```
-
-3. **Start all services with Docker Compose**
-   ```bash
-   docker-compose up -d
-   ```
-
-4. **Or use Makefile commands**
-   ```bash
-   make setup      # Install dependencies
-   make dev        # Start development servers
-   make test       # Run tests
-   make build      # Build all services
-   ```
-
-### Service URLs (Development)
-
-- Web Frontend: http://localhost:3000
-- API Gateway: http://localhost:8000
-- Auth Service: http://localhost:8001
-- Image Service: http://localhost:8002
-- Chat Service: http://localhost:8003
-
-## 📦 Project Structure
-
-```
-snap_ai/
-├── .github/
-│   └── workflows/
-│       └── ci.yml              # CI/CD pipeline
-├── services/
-│   ├── api-gateway/            # API Gateway service
-│   ├── auth/                   # Authentication service
-│   ├── image/                  # Image processing service
-│   ├── chat/                   # Chat service
-│   └── recommendation/         # Recommendation service
-├── web/                        # Next.js web application
-├── mobile/                     # Flutter mobile app
-├── shared/                     # Shared libraries and utilities
-├── infrastructure/             # IaC (Terraform, K8s manifests)
-├── docker-compose.yaml         # Local development orchestration
-├── Dockerfile                  # Multi-stage Docker build
-├── Makefile                    # Development commands
-├── .env.example                # Environment variables template
-└── README.md                   # This file
+```sh
+node --env-file=.env services/ai-service/server.mjs
 ```
 
-## 🛠️ Development
+The server binds only to loopback; do not deploy it publicly until authentication, quotas, abuse controls, TLS and privacy review are implemented.
 
-### Running Individual Services
+## Test
 
-```bash
-# Auth Service
-cd services/auth
-npm install
-npm run dev
-
-# Image Service
-cd services/image
-npm install
-npm run dev
-
-# Web Frontend
-cd web
-npm install
-npm run dev
+```sh
+node --test services/ai-service/test/pilot.test.mjs
 ```
 
-### Testing
+Tests use a mocked provider and do not spend API credits. The real provider has not been live-tested.
 
-```bash
-# Run all tests
-make test
+## Architecture
 
-# Test specific service
-cd services/auth
-npm test
+Browser image picker → same-origin HTTP API → bounded payload and image-header validation → metadata-only mode OR explicitly consented vision request → result and uncertainty notice.
 
-# Integration tests
-make test-integration
+- `services/ai-service/src/analysis/vision.mjs`: metadata validation and optional vision adapter.
+- `services/ai-service/server.mjs`: local HTTP server, static UI and health route.
+- `apps/snap-ai-web/mvp/`: responsive browser pilot, not the planned Next.js app.
+- `services/ai-service/test/pilot.test.mjs`: automated contract and HTTP tests.
+- [Original architecture](docs/original-architecture.md): prior roadmap, not verified capabilities.
+- [Original CI design](docs/planned-ci.yml): archived until the planned services are implemented. The active workflow runs real pilot tests.
 
-# E2E tests
-make test-e2e
-```
+## Development sequence
 
-### Code Quality
+1. Image analysis vertical slice (implemented here; CI verification pending).
+2. Add authentication, quotas and secure upload handling.
+3. Connect an authenticated conversation/session service with opt-in persistence.
+4. Add evidence-grounded recommendations and evaluation.
+5. Integrate the planned Next.js and Flutter clients.
+6. Only then activate multi-service Docker, deployment and monitoring workflows.
 
-```bash
-# Lint all code
-make lint
-
-# Format code
-make format
-
-# Type checking
-make type-check
-```
-
-## 🏭 Production Deployment
-
-### Container Registry
-
-```bash
-# Build and push images
-make docker-build
-make docker-push
-```
-
-### Kubernetes Deployment
-
-```bash
-# Apply Kubernetes manifests
-kubectl apply -f infrastructure/k8s/
-
-# Helm deployment
-helm install snap-ai ./infrastructure/helm/snap-ai
-```
-
-### CI/CD
-
-GitHub Actions automatically:
-- Runs tests and linting on PRs
-- Builds Docker images on main branch
-- Deploys to staging/production environments
-- Performs security scans
-
-## 🔐 Security
-
-- JWT-based authentication with refresh tokens
-- Rate limiting and DDoS protection
-- Input validation and sanitization
-- CORS and CSP headers configured
-- Secrets managed via environment variables
-- Regular dependency updates and vulnerability scanning
-
-## 📊 Monitoring & Observability
-
-- **Logging**: Structured JSON logs with Winston
-- **Metrics**: Prometheus + Grafana
-- **Tracing**: OpenTelemetry integration
-- **Health Checks**: `/health` endpoints on all services
-- **Alerting**: PagerDuty integration
-
-## 🌐 Scaling for Billions
-
-- **Horizontal Scaling**: Kubernetes HPA based on CPU/memory
-- **Database Sharding**: PostgreSQL with Citus extension
-- **Caching**: Multi-level Redis caching strategy
-- **CDN**: CloudFront for static assets
-- **Message Queue**: RabbitMQ/Kafka for async processing
-- **Auto-scaling**: Cloud provider auto-scaling groups
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📝 License
-
-MIT License - see LICENSE file for details
-
-## 👥 Team
-
-Maintained by Vishwanath Archak MR
-
-## 📧 Contact
-
-For questions or support, please open an issue on GitHub.
-
----
-
-**Built with ❤️ for scale, performance, and AI innovation**
+Most scaffold files, model checkpoints, mobile code, microservices and infrastructure remain unimplemented. Do not run the old full-stack Makefile or Compose commands expecting a working deployment. No model has been trained or scale-tested.
