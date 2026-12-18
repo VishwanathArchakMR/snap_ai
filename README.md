@@ -1,4 +1,4 @@
-# Snap.AI — Vision pilot
+# Snap.AI — Private local vision workspace
 
 **Snap. Ask. Understand.**
 
@@ -12,7 +12,7 @@ Node.js 22 or newer. No package installation needed for the pilot.
 node services/ai-service/server.mjs
 ```
 
-Open http://127.0.0.1:8002. Select a PNG or JPEG (up to 5 MB), optionally ask a question, and analyze it. Default mode checks image header dimensions and size; it does not perform semantic recognition. No image is saved by the application.
+Open http://127.0.0.1:8002 and enter the access code printed in your terminal. Set SNAP_ACCESS_CODE to a private code of at least 24 characters if you need a stable code across restarts. Select a PNG or JPEG (up to 5 MB), optionally ask a question, and analyze it. Default mode checks image header dimensions and size; it does not perform semantic recognition. No image is saved by the application. Optional session history retains result text, questions and metadata in memory only (up to 20 entries); clear it or sign out to delete it. Sessions expire after eight hours, and restart clears all sessions.
 
 ### Optional real AI vision
 
@@ -22,12 +22,12 @@ Set OPENAI_API_KEY and SNAP_VISION_MODEL to your own server-side key and an imag
 node --env-file=.env services/ai-service/server.mjs
 ```
 
-The server binds only to loopback; do not deploy it publicly until authentication, quotas, abuse controls, TLS and privacy review are implemented.
+The server binds only to loopback; do not deploy it publicly until multi-user authentication, distributed quotas, abuse controls, TLS and privacy review are implemented. The local access gate is not production account authentication. Five failed logins per minute and 30 analysis attempts per rolling hour are limited globally per server process.
 
 ## Test
 
 ```sh
-node --test services/ai-service/test/pilot.test.mjs
+node --test services/ai-service/test/*.test.mjs
 ```
 
 Tests use a mocked provider and do not spend API credits. The real provider has not been live-tested.
@@ -45,9 +45,9 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 
 ## Development sequence
 
-1. Image analysis vertical slice (implemented here; CI verification pending).
-2. Add authentication, quotas and secure upload handling.
-3. Connect an authenticated conversation/session service with opt-in persistence.
+1. Image analysis vertical slice (previous CI passed).
+2. Local access code, expiring sessions, request quotas and opt-in in-memory history (implemented; new CI pending).
+3. Add durable user accounts, secure storage and authenticated multi-turn conversations.
 4. Add evidence-grounded recommendations and evaluation.
 5. Integrate the planned Next.js and Flutter clients.
 6. Only then activate multi-service Docker, deployment and monitoring workflows.

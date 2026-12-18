@@ -15,4 +15,4 @@ jobs:
           node-version: '22'
       - run: node --check services/ai-service/server.mjs
       - run: node --check apps/snap-ai-web/mvp/app.js
-      - run: node --test services/ai-service/test/pilot.test.mjs
+      - run: node --test services/ai-service/test/*.test.mjs
