@@ -80,3 +80,22 @@ jobs:
           name: snap-ai-android-debug
           path: apps/snap-ai-mobile/.mobile-build/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+  private-deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SNAP_ACCESS_CODE: ci-container-test-code-123456789
+      OPENAI_API_KEY: ""
+      COMPOSE_PROJECT_NAME: snap-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: docker compose -f deploy/pilot/compose.yaml config --quiet
+      - run: docker compose -f deploy/pilot/compose.yaml up -d --build --wait
+      - run: node deploy/pilot/smoke.mjs
+      - if: failure()
+        run: docker compose -f deploy/pilot/compose.yaml logs --tail 100
+      - if: always()
+        run: docker compose -f deploy/pilot/compose.yaml down -v

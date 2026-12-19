@@ -8,6 +8,7 @@ import {createAccess} from './src/access.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {reply} from './src/chat.mjs';
 import {recommend,validatePreferences,getGuide} from './src/recommendations.mjs';
+import {telemetry} from './src/telemetry.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
@@ -21,12 +22,14 @@ async function readJson(req,limit){
   if(!body||typeof body!=='object'||Array.isArray(body))throw new RequestError(400,'Invalid request.');
   return body;
 }
-export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit=30,dataDir}={}) {
+export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit=30,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const access=createAccess({passcode,now,hourlyLimit});
-  const accounts=createStore({dir:dataDir,now});
+  const accounts=createStore({dir:dataDir,now,storage});
+  const metrics=telemetry({log,write:logWrite});
   let busy=false;
   const socialWrites=new Map();
-  return http.createServer({requestTimeout:40000,headersTimeout:10000},async(req,res)=>{
+  const server=http.createServer({requestTimeout:40000,headersTimeout:10000,maxHeaderSize:16384},async(req,res)=>{
+    metrics.attach(req,res);
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
@@ -38,6 +41,8 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     if(req.headers['sec-fetch-site']==='cross-site')return json(403,{error:'Cross-site request rejected.'});
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL)});
+    if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
+    if(req.method==='GET'&&path==='/metrics')return json(200,metrics.snapshot());
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
@@ -164,9 +169,15 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       }finally{busy=false;}
     }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
+  server.maxConnections=128;
+  server.on('close',()=>accounts.close());
+  return server;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const port=Number(process.env.PORT||8002);
   const passcode=process.env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex');
-  createServer({passcode,dataDir:process.env.SNAP_DATA_DIR||resolve('.snap-ai')}).listen(port,'127.0.0.1',()=>{console.log('Snap AI local pilot: http://127.0.0.1:'+port);if(!process.env.SNAP_ACCESS_CODE)console.log('Local access code (keep private): '+passcode);});
+  const server=createServer({passcode,dataDir:process.env.SNAP_DATA_DIR||resolve('.snap-ai')});
+  server.listen(port,'127.0.0.1',()=>{console.log('Snap AI local pilot: http://127.0.0.1:'+port);if(!process.env.SNAP_ACCESS_CODE)console.log('Local access code (keep private): '+passcode);});
+  let stopping=false;
+  for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{if(stopping)return;stopping=true;server.close(()=>process.exit(0));setTimeout(()=>process.exit(1),35000).unref();});
 }

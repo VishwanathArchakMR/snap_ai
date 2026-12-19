@@ -1,7 +1,8 @@
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
-import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';
+import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {community,removeCommunityAccount} from './community.mjs';
+import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
 
 export class AccountError extends Error {constructor(status,message){super(message);this.status=status;}}
 const fail=(status,message)=>{throw new AccountError(status,message);};
@@ -11,16 +12,21 @@ const validUser=value=>/^[a-z0-9][a-z0-9_-]{2,31}$/.test(value);
 const validPassword=value=>typeof value==='string'&&value.length>=12&&value.length<=128;
 const derive=(password,salt)=>scryptSync(password,Buffer.from(salt,'hex'),64);
 const dummySalt='00000000000000000000000000000000';
-export function createStore({dir,now=Date.now}={}){
+export function createStore({dir,now=Date.now,storage='json'}={}){
+  if(!['json','sqlite'].includes(storage))throw Error('Unsupported SNAP_STORAGE.');
+  const database=storage==='sqlite'?openSQLite(dir):null;
+  if(!database&&dir&&existsSync(join(dir,SQLITE_FILE)))throw Error('SQLite store exists; use SNAP_STORAGE=sqlite to prevent stale JSON writes.');
   const path=dir?join(dir,'accounts.json'):null;
   let state={version:1,users:[]};
-  if(path){
+  if(database)state=database.state;
+  else if(path){
     mkdirSync(dir,{recursive:true,mode:0o700});
     try{state=JSON.parse(readFileSync(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
-    if(state.version!==1||!Array.isArray(state.users))throw new Error('Unsupported local account store.');
+    validateState(state);
   }
   function commit(next){
-    if(path){
+    if(database)database.commit(next);
+    else if(path){
       const tmp=path+'.'+id()+'.tmp';
       try{writeFileSync(tmp,JSON.stringify(next),{mode:0o600,flag:'wx'});renameSync(tmp,path);}
       catch(e){try{unlinkSync(tmp);}catch{}throw e;}
@@ -68,5 +74,5 @@ export function createStore({dir,now=Date.now}={}){
   function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});
-  return {register,authenticate,createConversation,list,get,append,remove,removeAccount,getPreferences,setPreferences,social};
+  return {register,authenticate,createConversation,list,get,append,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }

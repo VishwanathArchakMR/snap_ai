@@ -1,0 +1,65 @@
+# Private, single-host pilot. Not the original speculative microservices stack.
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/pilot/backend.Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      SNAP_ACCESS_CODE: "${SNAP_ACCESS_CODE:?Set a private access code of at least 24 characters}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      SNAP_VISION_MODEL: "${SNAP_VISION_MODEL:-}"
+      SNAP_CHAT_MODEL: "${SNAP_CHAT_MODEL:-}"
+    volumes:
+      - snap-data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 128
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/pilot/web.Dockerfile
+    # Share backend loopback; backend itself has no published API port.
+    network_mode: "service:backend"
+    depends_on:
+      backend:
+        condition: service_healthy
+        restart: true
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+      - /app/.next/cache:rw,nosuid,size=64m,uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/bridge/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  snap-data:
