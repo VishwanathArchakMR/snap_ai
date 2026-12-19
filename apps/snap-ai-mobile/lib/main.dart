@@ -112,6 +112,12 @@ class _WorkspaceState extends State<Workspace> {
     builder:(c)=>AlertDialog(title:const Text('Confirm'),content:Text(text),actions:[
       TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
       FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]))??false;
+  Future<void> startAnalysisChat() async {
+    if(!await (showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Save image analysis?'),content:const Text('Save the analysis result, question and metadata in a private conversation. The original image will not be saved.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))])).then((v)=>v??false))return;
+    final c=await api.call('conversations/from-analysis',{'evidenceId':analysis!['evidenceId'],'title':'Image analysis follow-up','save':true});
+    if(mounted)setState((){chat=c;message.clear();chatConsent=false;tab=1;});
+    await refresh();
+  }
   Widget field(TextEditingController controller,String label,{bool secret=false,int? max,int lines=1}) =>
     Padding(padding:const EdgeInsets.symmetric(vertical:8),child:TextField(controller:controller,
       enabled:!busy,obscureText:secret,maxLength:max,maxLines:lines,
@@ -151,6 +157,7 @@ class _WorkspaceState extends State<Workspace> {
       Text('Dimensions: ${analysis!['metadata']['width']} × ${analysis!['metadata']['height']}'),
       Text(analysis!['answer']?.toString()??'No text or reliable classification returned.'),
       const SizedBox(height:8),Text(analysis!['notice'].toString()),
+      if(user!=null&&analysis!['evidenceId']!=null)button('Start conversation from analysis',startAnalysisChat),
       button('Discover related guides',() async {if(mounted)setState((){final text=question.text.isNotEmpty?question.text:analysis!['answer']?.toString()??'';query.text=text.length>1000?text.substring(0,1000):text;tab=2;});}),
     ]),
   ]);
@@ -162,10 +169,11 @@ class _WorkspaceState extends State<Workspace> {
           selected:chat?['id']==c['id'],onTap:busy?null:()=>run(() async {final d=await api.call("conversations/${c['id']}");if(mounted)setState((){chat=d;message.clear();chatConsent=false;});}))),
       ]),
       if(chat!=null)panel([heading(chat!['title'].toString()),
+        if(chat!['evidence']!=null)...[const Text('Attached image analysis',style:TextStyle(fontWeight:FontWeight.bold)),Text(chat!['evidence']['mode'].toString()),SelectableText(chat!['evidence']['answer']?.toString()??'No interpretation available.'),Text(chat!['evidence']['notice'].toString()),const Text('The original image is not retained. Text evidence is sent to the provider only with chat consent.'),const Divider()],
         ...(chat!['messages'] as List).map((m)=>Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(m['role']=='user'?'You':'Snap AI',style:const TextStyle(fontWeight:FontWeight.bold)),SelectableText(m['text'].toString())]))),
         field(message,'Message',max:2000,lines:3),
-        toggle('Send message and recent context to AI provider; save reply locally',chatConsent,(v)=>chatConsent=v),
+        toggle('Send message, attached analysis evidence and recent context to AI provider; save reply locally',chatConsent,(v)=>chatConsent=v),
         button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'consent':chatConsent});if(mounted)setState((){chat=d;message.clear();});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
         button('Delete conversation',() async {if(!await confirm('Delete this saved conversation?'))return;await api.call("conversations/${chat!['id']}/delete",{});if(mounted)setState(()=>chat=null);await refresh();}),
       ]),

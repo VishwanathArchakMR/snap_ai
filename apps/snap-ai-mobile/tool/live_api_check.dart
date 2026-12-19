@@ -16,7 +16,10 @@ Future<void> main() async {
   await api.call('account/login',{'username':'mobiletest','password':'test-password-123456'});
   await api.call('preferences',{'categories':['technology']});
   check((await api.call('preferences'))['categories'][0]=='technology','preferences');
-  final chat=await api.call('conversations',{'title':'Mobile test'});
+  final evidence=await api.call('analyze',{'image':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=','question':'Mobile evidence','engine':'metadata'});
+  final chat=await api.call('conversations/from-analysis',{'evidenceId':evidence['evidenceId'],'title':'Mobile test','save':true});
+  check(chat['evidence']['question']=='Mobile evidence','visual evidence saved');
+  check((await api.call("conversations/${chat['id']}"))['evidence']['mode']=='metadata','visual evidence retrieved');
   check(chat['id']!=null,'conversation creation');
   try{await api.call("conversations/${chat['id']}/message",{'message':'hello','consent':false});throw StateError('missing consent accepted');}on ApiException catch(e){check(e.status==400,'consent required');}
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
