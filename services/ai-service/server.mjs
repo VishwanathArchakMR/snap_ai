@@ -187,13 +187,13 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
           if(busy)return json(429,{error:'An analysis is already running.'});
           busy=true;
           try{
-            const body=await readJson(req,16384),conversation=accounts.get(user.id,cid);
+            const body=await readJson(req,Math.ceil(MAX_BYTES/3)*4+16384),conversation=accounts.get(user.id,cid);
             if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
             if(!access.charge())return json(429,{error:'Hourly analysis limit reached.'});
-            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence},{env,fetchImpl});
+            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence,image:body.image},{env,fetchImpl});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
-            return json(200,accounts.append(user.id,cid,body.message.trim(),answer));
+            return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer));
           }finally{busy=false;}
         }
         return json(404,{error:'Not found.'});
