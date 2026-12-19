@@ -113,8 +113,21 @@ class _WorkspaceState extends State<Workspace> {
       TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
       FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]))??false;
   Future<void> startAnalysisChat() async {
-    if(!await (showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Save image analysis?'),content:const Text('Save the analysis result, question and metadata in a private conversation. The original image will not be saved.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))])).then((v)=>v??false))return;
-    final c=await api.call('conversations/from-analysis',{'evidenceId':analysis!['evidenceId'],'title':'Image analysis follow-up','save':true});
+    final evidenceId=analysis?['evidenceId'];
+    if(evidenceId==null)return;
+    final approved=await showDialog<bool>(
+      context:context,
+      builder:(c)=>AlertDialog(
+        title:const Text('Save image analysis?'),
+        content:const Text('Save the analysis result, question and metadata in a private conversation. The original image will not be saved.'),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
+          FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save')),
+        ],
+      ),
+    );
+    if(!mounted||approved!=true)return;
+    final c=await api.call('conversations/from-analysis',{'evidenceId':evidenceId,'title':'Image analysis follow-up','save':true});
     if(mounted)setState((){chat=c;chatImage=null;chatMime=null;message.clear();chatConsent=false;tab=1;});
     await refresh();
   }
