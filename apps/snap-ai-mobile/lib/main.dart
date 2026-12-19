@@ -39,8 +39,8 @@ class _WorkspaceState extends State<Workspace> {
   String? user, error, info;
   String engine='metadata';
   String health='Checking backend';
-  Uint8List? image;
-  String? mime;
+  Uint8List? image,chatImage;
+  String? mime,chatMime;
   Map<String,dynamic>? analysis, discovery, chat;
   List<dynamic> history=[], chats=[];
   Set<String> preferences={};
@@ -59,7 +59,7 @@ class _WorkspaceState extends State<Workspace> {
   }
   void reset(){
     api.clearSession();signed=false;user=null;tab=0;engine='metadata';consent=false;remember=false;chatConsent=false;
-    image=null;mime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
+    image=null;mime=null;chatImage=null;chatMime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
     for(final c in [code,username,password,question,query,title,message]){c.clear();}
   }
   Future<void> run(Future<void> Function() action) async {
@@ -89,7 +89,7 @@ class _WorkspaceState extends State<Workspace> {
       await refresh();await checkHealth();
     }finally{if(mounted){code.clear();password.clear();}}
   }
-  Future<void> selectImage(ImageSource source) async {
+  Future<void> selectImage(ImageSource source,{bool forChat=false}) async {
     final f=await picker.pickImage(source:source,maxWidth:2048,maxHeight:2048,imageQuality:90);
     if(f==null)return;
     if(await f.length()>5*1024*1024)throw const ApiException(400,'Image exceeds 5 MB.');
@@ -97,7 +97,7 @@ class _WorkspaceState extends State<Workspace> {
     final format=bytes.length>=8&&bytes[0]==137&&bytes[1]==80&&bytes[2]==78&&bytes[3]==71?'image/png':
       bytes.length>=2&&bytes[0]==255&&bytes[1]==216?'image/jpeg':null;
     if(format==null)throw const ApiException(400,'Choose a PNG or JPEG image.');
-    if(mounted)setState((){image=bytes;mime=format;analysis=null;consent=false;});
+    if(mounted)setState((){if(forChat){chatImage=bytes;chatMime=format;chatConsent=false;}else{image=bytes;mime=format;analysis=null;consent=false;}});
   }
   Future<void> analyze() async {
     if(image==null)throw const ApiException(400,'Select an image first.');
@@ -115,7 +115,7 @@ class _WorkspaceState extends State<Workspace> {
   Future<void> startAnalysisChat() async {
     if(!await (showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Save image analysis?'),content:const Text('Save the analysis result, question and metadata in a private conversation. The original image will not be saved.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))])).then((v)=>v??false))return;
     final c=await api.call('conversations/from-analysis',{'evidenceId':analysis!['evidenceId'],'title':'Image analysis follow-up','save':true});
-    if(mounted)setState((){chat=c;message.clear();chatConsent=false;tab=1;});
+    if(mounted)setState((){chat=c;chatImage=null;chatMime=null;message.clear();chatConsent=false;tab=1;});
     await refresh();
   }
   Widget field(TextEditingController controller,String label,{bool secret=false,int? max,int lines=1}) =>
@@ -164,18 +164,22 @@ class _WorkspaceState extends State<Workspace> {
   Widget conversation()=>user==null?panel([heading('Saved conversations'),const Text('Create an account in Settings to save conversations.')]):
     Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       heading('Conversations'),panel([field(title,'New conversation title',max:100),
-        button('Create conversation',() async {final c=await api.call('conversations',{'title':title.text});if(mounted)setState((){chat=c;title.clear();message.clear();chatConsent=false;});await refresh();}),
+        button('Create conversation',() async {final c=await api.call('conversations',{'title':title.text});if(mounted)setState((){chat=c;chatImage=null;chatMime=null;title.clear();message.clear();chatConsent=false;});await refresh();}),
         ...chats.map((c)=>ListTile(title:Text(c['title'].toString()),subtitle:Text("${c['turns']} turns"),
-          selected:chat?['id']==c['id'],onTap:busy?null:()=>run(() async {final d=await api.call("conversations/${c['id']}");if(mounted)setState((){chat=d;message.clear();chatConsent=false;});}))),
+          selected:chat?['id']==c['id'],onTap:busy?null:()=>run(() async {final d=await api.call("conversations/${c['id']}");if(mounted)setState((){chat=d;chatImage=null;chatMime=null;message.clear();chatConsent=false;});}))),
       ]),
       if(chat!=null)panel([heading(chat!['title'].toString()),
         if(chat!['evidence']!=null)...[const Text('Attached image analysis',style:TextStyle(fontWeight:FontWeight.bold)),Text(chat!['evidence']['mode'].toString()),SelectableText(chat!['evidence']['answer']?.toString()??'No interpretation available.'),Text(chat!['evidence']['notice'].toString()),const Text('The original image is not retained. Text evidence is sent to the provider only with chat consent.'),const Divider()],
         ...(chat!['messages'] as List).map((m)=>Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(m['role']=='user'?'You':'Snap AI',style:const TextStyle(fontWeight:FontWeight.bold)),SelectableText(m['text'].toString())]))),
         field(message,'Message',max:2000,lines:3),
-        toggle('Send message, attached analysis evidence and recent context to AI provider; save reply locally',chatConsent,(v)=>chatConsent=v),
-        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'consent':chatConsent});if(mounted)setState((){chat=d;message.clear();});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
-        button('Delete conversation',() async {if(!await confirm('Delete this saved conversation?'))return;await api.call("conversations/${chat!['id']}/delete",{});if(mounted)setState(()=>chat=null);await refresh();}),
+        const Text('Optional image attachment, current turn only'),
+        button('Attach from camera',()=>selectImage(ImageSource.camera,forChat:true)),
+        button('Attach from gallery',()=>selectImage(ImageSource.gallery,forChat:true)),
+        if(chatImage!=null)...[Image.memory(chatImage!,height:140,fit:BoxFit.contain,cacheWidth:600,errorBuilder:(context,error,stack)=>const Text('Preview unavailable.')),button('Remove attachment',() async {if(mounted)setState((){chatImage=null;chatMime=null;chatConsent=false;});})],
+        toggle('Send message, selected image, attached evidence and recent context to AI provider; save text reply locally. Image bytes are not retained by Snap AI.',chatConsent,(v)=>chatConsent=v),
+        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'consent':chatConsent,if(chatImage!=null)'image':'data:$chatMime;base64,${base64Encode(chatImage!)}'});if(mounted)setState((){chat=d;message.clear();chatImage=null;chatMime=null;});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
+        button('Delete conversation',() async {if(!await confirm('Delete this saved conversation?'))return;await api.call("conversations/${chat!['id']}/delete",{});if(mounted)setState((){chat=null;chatImage=null;chatMime=null;chatConsent=false;});await refresh();}),
       ]),
     ]);
   Widget discover()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
