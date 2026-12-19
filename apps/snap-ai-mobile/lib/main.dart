@@ -1,0 +1,208 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'snap_api.dart';
+
+void main() => runApp(SnapApp(api: SnapApi()));
+
+class SnapApp extends StatelessWidget {
+  final SnapApi api;
+  const SnapApp({super.key, required this.api});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Snap AI', debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff74e6cf), brightness: Brightness.dark),
+      scaffoldBackgroundColor: const Color(0xff08121d), useMaterial3: true,
+      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder())),
+    home: Workspace(api: api),
+  );
+}
+
+class Workspace extends StatefulWidget {
+  final SnapApi api;
+  const Workspace({super.key, required this.api});
+  @override
+  State<Workspace> createState() => _WorkspaceState();
+}
+class _WorkspaceState extends State<Workspace> {
+  SnapApi get api => widget.api;
+  final code = TextEditingController(), username = TextEditingController(),
+    password = TextEditingController(), question = TextEditingController(),
+    query = TextEditingController(), title = TextEditingController(),
+    message = TextEditingController();
+  final picker = ImagePicker();
+  static const categories = ['technology','learning','food','shopping','everyday'];
+  bool busy=false, signed=false, consent=false, remember=false, chatConsent=false;
+  int tab=0;
+  String? user, error, info;
+  String health='Checking backend';
+  Uint8List? image;
+  String? mime;
+  Map<String,dynamic>? analysis, discovery, chat;
+  List<dynamic> history=[], chats=[];
+  Set<String> preferences={};
+  @override
+  void initState(){super.initState(); checkHealth();}
+  Future<void> checkHealth() async {
+    try {
+      final d=await api.request('health');
+      if(mounted)setState(()=>health=d['visionConfigured']==true?'Vision configured':'Local metadata mode');
+    } catch (_) {if(mounted)setState(()=>health='Backend offline');}
+  }
+  @override
+  void dispose(){
+    for(final c in [code,username,password,question,query,title,message]){c.dispose();}
+    api.close();super.dispose();
+  }
+  void reset(){
+    api.clearSession();signed=false;user=null;tab=0;consent=false;remember=false;chatConsent=false;
+    image=null;mime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
+    for(final c in [code,username,password,question,query,title,message]){c.clear();}
+  }
+  Future<void> run(Future<void> Function() action) async {
+    if(busy)return;
+    setState((){busy=true;error=null;info=null;});
+    try{await action();}
+    on ApiException catch(e){if(mounted)setState((){if(signed&&!api.hasSession)reset();error=e.message;});}
+    catch(e){if(mounted)setState(()=>error='Operation failed: $e');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> refresh() async {
+    final h=await api.call('history');
+    final c=user==null?null:await api.call('conversations');
+    final p=user==null?null:await api.call('preferences');
+    if(mounted)setState((){
+      history=h['items'] as List? ?? [];
+      chats=c?['items'] as List? ?? [];
+      preferences=(p?['categories'] as List? ?? []).map((v)=>v.toString()).toSet();
+    });
+  }
+  Future<void> signIn(bool account) async {
+    try{
+      final d=await api.call(account?'account/login':'login',account?
+        {'username':username.text,'password':password.text}:{'code':code.text});
+      if(!mounted)return;
+      setState((){signed=true;user=(d['user'] as Map?)?['username']?.toString();tab=0;});
+      await refresh();await checkHealth();
+    }finally{if(mounted){code.clear();password.clear();}}
+  }
+  Future<void> selectImage(ImageSource source) async {
+    final f=await picker.pickImage(source:source,maxWidth:2048,maxHeight:2048,imageQuality:90);
+    if(f==null)return;
+    if(await f.length()>5*1024*1024)throw const ApiException(400,'Image exceeds 5 MB.');
+    final bytes=await f.readAsBytes();
+    final format=bytes.length>=8&&bytes[0]==137&&bytes[1]==80&&bytes[2]==78&&bytes[3]==71?'image/png':
+      bytes.length>=2&&bytes[0]==255&&bytes[1]==216?'image/jpeg':null;
+    if(format==null)throw const ApiException(400,'Choose a PNG or JPEG image.');
+    if(mounted)setState((){image=bytes;mime=format;analysis=null;consent=false;});
+  }
+  Future<void> analyze() async {
+    if(image==null)throw const ApiException(400,'Select an image first.');
+    try{
+      final d=await api.call('analyze',{'image':'data:$mime;base64,${base64Encode(image!)}',
+        'question':question.text,'consent':consent,'remember':remember});
+      if(mounted)setState(()=>analysis=d);
+      await refresh();
+    }finally{if(mounted)setState(()=>consent=false);}
+  }
+  Future<bool> confirm(String text) async => await showDialog<bool>(context:context,
+    builder:(c)=>AlertDialog(title:const Text('Confirm'),content:Text(text),actions:[
+      TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
+      FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]))??false;
+  Widget field(TextEditingController controller,String label,{bool secret=false,int? max,int lines=1}) =>
+    Padding(padding:const EdgeInsets.symmetric(vertical:8),child:TextField(controller:controller,
+      enabled:!busy,obscureText:secret,maxLength:max,maxLines:lines,
+      decoration:InputDecoration(labelText:label,counterText:'')));
+  Widget button(String label,Future<void> Function() action) => Padding(padding:const EdgeInsets.symmetric(vertical:4),
+    child:FilledButton(onPressed:busy?null:()=>run(action),child:Text(label)));
+  Widget heading(String text)=>Padding(padding:const EdgeInsets.only(bottom:12),child:Text(text,style:Theme.of(context).textTheme.headlineSmall));
+  Widget panel(List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(16),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children)));
+  Widget toggle(String label,bool value,ValueChanged<bool> change)=>CheckboxListTile(contentPadding:EdgeInsets.zero,
+    title:Text(label),value:value,onChanged:busy?null:(v)=>setState(()=>change(v??false)));
+  Widget login()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    const Text('SNAP.AI / LOCAL WORKSPACE',style:TextStyle(letterSpacing:2,color:Color(0xff74e6cf))),
+    const SizedBox(height:12),heading('Snap. Ask. Understand.'),
+    const Text('Start the backend on your computer and use USB/ADB forwarding. No public network exposure required.'),
+    const SizedBox(height:12),
+    panel([heading('Unlock workspace'),field(code,'Terminal access code',secret:true,max:256),
+      button('Unlock',()=>signIn(false))]),
+    panel([heading('Sign in to saved conversations'),field(username,'Username',max:32),field(password,'Password',secret:true,max:128),
+      button('Sign in',()=>signIn(true))]),button('Check connection',checkHealth),
+  ]);
+  Widget vision()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    heading('Vision workspace'),panel([
+      button('Take a photo',()=>selectImage(ImageSource.camera)),
+      button('Choose from gallery',()=>selectImage(ImageSource.gallery)),
+      if(image!=null) ...[Image.memory(image!,height:220,fit:BoxFit.contain,cacheWidth:1000,
+        errorBuilder:(context,error,stack)=>const Text('Preview unavailable.')),const SizedBox(height:8)],
+      field(question,'Ask about this image',max:500,lines:3),
+      toggle('Send image to configured AI provider (charges may apply)',consent,(v)=>consent=v),
+      toggle('Remember result in this session only',remember,(v)=>remember=v),
+      button('Analyze image',analyze),
+    ]),
+    if(analysis!=null)panel([
+      heading('Evidence and interpretation'),Text('Mode: ${analysis!['mode']}'),
+      Text('Dimensions: ${analysis!['metadata']['width']} × ${analysis!['metadata']['height']}'),
+      Text(analysis!['answer']?.toString()??'No semantic interpretation in metadata mode.'),
+      const SizedBox(height:8),Text(analysis!['notice'].toString()),
+      button('Discover related guides',() async {if(mounted)setState((){final text=question.text.isNotEmpty?question.text:analysis!['answer']?.toString()??'';query.text=text.length>1000?text.substring(0,1000):text;tab=2;});}),
+    ]),
+  ]);
+  Widget conversation()=>user==null?panel([heading('Saved conversations'),const Text('Create an account in Settings to save conversations.')]):
+    Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      heading('Conversations'),panel([field(title,'New conversation title',max:100),
+        button('Create conversation',() async {final c=await api.call('conversations',{'title':title.text});if(mounted)setState((){chat=c;title.clear();message.clear();chatConsent=false;});await refresh();}),
+        ...chats.map((c)=>ListTile(title:Text(c['title'].toString()),subtitle:Text("${c['turns']} turns"),
+          selected:chat?['id']==c['id'],onTap:busy?null:()=>run(() async {final d=await api.call("conversations/${c['id']}");if(mounted)setState((){chat=d;message.clear();chatConsent=false;});}))),
+      ]),
+      if(chat!=null)panel([heading(chat!['title'].toString()),
+        ...(chat!['messages'] as List).map((m)=>Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(m['role']=='user'?'You':'Snap AI',style:const TextStyle(fontWeight:FontWeight.bold)),SelectableText(m['text'].toString())]))),
+        field(message,'Message',max:2000,lines:3),
+        toggle('Send message and recent context to AI provider; save reply locally',chatConsent,(v)=>chatConsent=v),
+        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'consent':chatConsent});if(mounted)setState((){chat=d;message.clear();});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
+        button('Delete conversation',() async {if(!await confirm('Delete this saved conversation?'))return;await api.call("conversations/${chat!['id']}/delete",{});if(mounted)setState(()=>chat=null);await refresh();}),
+      ]),
+    ]);
+  Widget discover()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    heading('Discover'),panel([const Text('Search 12 local guides. No external AI request.'),field(query,'What do you need help with?',max:1000,lines:3),
+      button('Find guides',() async {final d=await api.call('recommendations',{'query':query.text});if(mounted)setState(()=>discovery=d);})]),
+    if(discovery!=null)...[Text(discovery!['notice'].toString()),...(discovery!['results'] as List).map((g)=>panel([
+      heading(g['title'].toString()),Text(g['evidence'].toString()),const SizedBox(height:8),
+      ...(g['actions'] as List).map((a)=>Text('• $a')),Text("Matched: ${(g['matchedTerms'] as List).join(', ')}"),
+      button('View source record',() async {final d=await api.call("knowledge/${g['source']['entryId']}");if(!mounted)return;await showDialog<void>(context:context,builder:(c)=>AlertDialog(title:Text(d['title'].toString()),content:SingleChildScrollView(child:SelectableText("${d['evidence']}\n\n${d['provenance']}\nVersion: ${d['version']}")),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Close'))]));}),
+    ]))],
+  ]);
+  Widget historyPage()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    heading('Session history'),button('Clear history',() async {await api.call('history/clear',{});if(mounted)setState(()=>history=[]);}),
+    if(history.isEmpty)const Text('No remembered results.'),
+    ...history.map((h)=>panel([Text(h['question']?.toString().isNotEmpty==true?h['question'].toString():'Image analysis',style:const TextStyle(fontWeight:FontWeight.bold)),
+      Text("${h['at']} · ${h['mode']}"),SelectableText((h['answer']??h['notice']).toString())])),
+  ]);
+  Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    heading('Settings'),panel([Text(user==null?'Local guest':'Signed in as $user'),
+      if(user==null)...[field(username,'New username',max:32),field(password,'Password (12+ characters)',secret:true,max:128),
+        button('Create account',() async {try{await api.call('account/register',{'username':username.text,'password':password.text});if(mounted)setState(()=>info='Account created. Sign out, then sign in.');}finally{if(mounted)password.clear();}})]
+      else ...[heading('Preferred categories'),...categories.map((c)=>toggle(c,preferences.contains(c),(v){if(v){preferences.add(c);}else{preferences.remove(c);}})),
+        button('Save preferences',() async {await api.call('preferences',{'categories':preferences.toList()});if(mounted)setState(()=>info='Preferences saved locally.');}),
+        field(password,'Confirm password to delete account',secret:true,max:128),
+        button('Delete account',() async {if(!await confirm('Delete your account and saved conversations?'))return;try{await api.call('account/delete',{'password':password.text});if(mounted)setState(reset);}finally{if(mounted)password.clear();}})],
+      button('Sign out',() async {await api.call('logout',{});if(mounted)setState(reset);}),
+    ]),const Text('The app does not intentionally persist image bytes or session tokens. Camera/gallery plugins may create temporary cached files. Saved conversations and preferences are unencrypted local backend data. External AI requires consent.'),
+  ]);
+  @override
+  Widget build(BuildContext context){
+    final pages=[vision,conversation,discover,historyPage,settings];
+    return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
+      body:SafeArea(child:Column(children:[
+        if(busy)const LinearProgressIndicator(),
+        if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
+        if(info!=null)Padding(padding:const EdgeInsets.all(12),child:Text(info!)),
+        Expanded(child:ListView(key:ValueKey(signed?tab:-1),padding:const EdgeInsets.all(16),children:[signed?pages[tab]():login()])),
+      ])),
+      bottomNavigationBar:signed?NavigationBar(selectedIndex:tab,onDestinationSelected:busy?null:(i)=>setState(()=>tab=i),
+        destinations:const [NavigationDestination(icon:Icon(Icons.camera_alt_outlined),label:'Vision'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'Chat'),NavigationDestination(icon:Icon(Icons.explore_outlined),label:'Discover'),NavigationDestination(icon:Icon(Icons.history),label:'History'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')]):null);
+  }
+}

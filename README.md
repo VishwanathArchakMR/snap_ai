@@ -26,6 +26,10 @@ npm run dev
 
 Open http://127.0.0.1:3000. The new responsive workspace provides Vision, Conversations, Discover, History and Settings. All API calls use a same-origin, allowlisted local proxy; the server-side AI key stays in the backend. The original browser pilot remains available at port 8002. For a production-mode **local** build use `npm run build` then `npm start`. Direct dependencies are pinned; the npm lockfile still needs to be generated and committed for reproducibility. Do not expose either service to the internet.
 
+## Android mobile client (Phase 6)
+
+A Flutter development client implements camera/gallery input, vision, conversations, discovery, history and settings against the same local API. See [Android setup](apps/snap-ai-mobile/README.md). Use USB/ADB port forwarding; do not expose the backend on a public network. The Android platform is generated from a clean Flutter template by the preparation script; iOS and release builds are not implemented.
+
 ## Persistent accounts and chat
 
 Unlock using the terminal access code, create a local account, sign out, then sign in using the username and password. Passwords are salted and hashed with scrypt. Accounts and saved text conversations persist in `.snap-ai/accounts.json` (override the directory with `SNAP_DATA_DIR`). The JSON store is local, not encrypted at rest, and intended for one server process only. Do not share the data directory. It is excluded from Git. Delete individual conversations or delete the account in the UI; backups and filesystem remnants are outside application deletion control.
@@ -76,8 +80,8 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 2. Local access code, expiring sessions, request quotas and opt-in in-memory history (CI passed).
 3. Persistent local accounts, isolated text conversations, consent and deletion controls (CI passed).
 4. Local evidence-linked recommendation retrieval, preferences and fixture evaluation (CI passed).
-5. Next.js local workspace and API proxy (implemented; build/integration CI pending).
-6. Flutter client (planned).
+5. Next.js local workspace and API proxy (production build and integration CI passed).
+6. Flutter Android development client (implemented; new CI pending).
 7. Only then activate multi-service Docker, deployment and monitoring workflows.
 
-Most scaffold files, model checkpoints, mobile code, microservices and infrastructure remain unimplemented. Do not run the old full-stack Makefile or Compose commands expecting a working deployment. No model has been trained or scale-tested.
+Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Do not run the old full-stack Makefile or Compose commands expecting a working deployment. No model has been trained or scale-tested.

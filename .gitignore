@@ -11,3 +11,7 @@ coverage/
 .next/
 *.tsbuildinfo
 next-env.d.ts
+
+.mobile-build/
+.dart_tool/
+.flutter-plugins-dependencies

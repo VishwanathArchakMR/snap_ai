@@ -29,3 +29,46 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npm run test:integration
+  android-mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/snap-ai-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+      - run: python3 tool/prepare_android.py
+      - run: flutter pub get
+        working-directory: apps/snap-ai-mobile/.mobile-build
+      - run: flutter analyze
+        working-directory: apps/snap-ai-mobile/.mobile-build
+      - run: flutter test
+        working-directory: apps/snap-ai-mobile/.mobile-build
+      - name: Live Dart API integration
+        working-directory: apps/snap-ai-mobile/.mobile-build
+        run: |
+          export SNAP_ACCESS_CODE=mobile-test-access-code-123456789
+          export SNAP_DATA_DIR="$(mktemp -d)"
+          export OPENAI_API_KEY=""
+          node ../../../services/ai-service/server.mjs &
+          PID=$!
+          trap 'kill "$PID" || true; rm -rf "$SNAP_DATA_DIR"' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8002/health && break; sleep 1; done
+          dart run tool/live_api_check.dart
+      - run: flutter build apk --debug
+        working-directory: apps/snap-ai-mobile/.mobile-build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap-ai-android-debug
+          path: apps/snap-ai-mobile/.mobile-build/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error

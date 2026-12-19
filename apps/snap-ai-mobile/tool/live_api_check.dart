@@ -1,0 +1,25 @@
+import 'package:snap_ai_mobile/snap_api.dart';
+void check(bool ok,String message){if(!ok)throw StateError(message);}
+Future<void> main() async {
+ final api=SnapApi();
+ try{
+  check((await api.request('health'))['status']=='ok','health');
+  try{await api.call('history');throw StateError('unauthenticated access accepted');}on ApiException catch(e){check(e.status==401,'expected 401');}
+  await api.call('login',{'code':'mobile-test-access-code-123456789'});
+  check(api.hasSession,'session cookie');
+  final result=await api.call('analyze',{'image':'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=','remember':true});
+  check(result['mode']=='metadata','local image inspection');
+  check((await api.call('history'))['items'].length==1,'history');
+  final guides=await api.call('recommendations',{'query':'wifi router'});
+  check(guides['results'][0]['id']=='wifi-troubleshooting','retrieval');
+  await api.call('account/register',{'username':'mobiletest','password':'test-password-123456'});
+  await api.call('account/login',{'username':'mobiletest','password':'test-password-123456'});
+  await api.call('preferences',{'categories':['technology']});
+  check((await api.call('preferences'))['categories'][0]=='technology','preferences');
+  final chat=await api.call('conversations',{'title':'Mobile test'});
+  check(chat['id']!=null,'conversation creation');
+  try{await api.call("conversations/${chat['id']}/message",{'message':'hello','consent':false});throw StateError('missing consent accepted');}on ApiException catch(e){check(e.status==400,'consent required');}
+  await api.call('logout',{});check(!api.hasSession,'logout cookie');
+  print('Mobile Dart client integration passed');
+ }finally{api.close();}
+}
