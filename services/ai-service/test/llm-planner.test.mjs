@@ -1,0 +1,30 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {proposePlan} from '../src/llm-planner.mjs';
+import {createServer} from '../server.mjs';
+const response=steps=>({ok:true,json:async()=>({output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({steps})}]}]})});
+const env={OPENAI_API_KEY:'mock-key',SNAP_PLANNER_MODEL:'mock-model'};
+test('LLM planner uses structured output, validates results and sends only goal',async()=>{
+ const goal='Make a study checklist';
+ const p=await proposePlan(goal,{env,fetchImpl:async(_,opts)=>{const b=JSON.parse(opts.body);assert.equal(b.input,goal);assert.equal(b.store,false);assert.equal(b.text.format.strict,true);return response([{tool:'create_task',text:'Read chapter one',dependsOn:[]}]);}});
+ assert.equal(p.source,'cloud-planner');assert.equal(p.steps[0].tool,'create_task');
+ await assert.rejects(proposePlan(goal,{env,fetchImpl:async()=>response([{tool:'shell',text:'rm',dependsOn:[]}])}),e=>e.status===400);
+ await assert.rejects(proposePlan(goal,{env:{},fetchImpl:()=>{throw Error('unexpected');}}),e=>e.status===503);
+});
+test('cloud proposal needs consent, cancel invalidates inflight plan, approved action really writes',async t=>{
+ let release,started;const entered=new Promise(r=>started=r);const hold=new Promise(r=>release=r);let calls=0;
+ const code='planner-test-access-123456789',password='test-password-123456';
+ const s=createServer({passcode:code,env,fetchImpl:async()=>{calls++;if(calls===1){started();await hold;}return response([{tool:'save_note',text:'Study reminder',dependsOn:[]}]);}});
+ await new Promise(r=>s.listen(0,'127.0.0.1',r));t.after(()=>{release();return new Promise(r=>s.close(r));});
+ const base='http://127.0.0.1:'+s.address().port+'/api/v1/';
+ const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)});
+ const cookie=r=>r.headers.get('set-cookie').split(';')[0];
+ const guest=cookie(await post('login',{code}));await post('account/register',{username:'planner',password},guest);
+ const u=cookie(await post('account/login',{username:'planner',password},guest));
+ assert.equal((await post('assistant/plan',{goal:'Plan',mode:'cloud'},u)).status,400);assert.equal(calls,0);
+ const pending=post('assistant/plan',{goal:'Plan',mode:'cloud',consent:true},u);await entered;
+ await post('assistant/cancel',{},u);release();assert.equal((await pending).status,409);
+ const p=await (await post('assistant/plan',{goal:'Plan',mode:'cloud',consent:true},u)).json();
+ const get=()=>fetch(base+'assistant/workspace',{headers:{cookie:u}}).then(r=>r.json());
+ assert.equal((await get()).notes.length,0);
+ assert.equal((await post('assistant/execute',{id:p.id,approve:true},u)).status,200);assert.equal((await get()).notes[0].text,'Study reminder');
+});
