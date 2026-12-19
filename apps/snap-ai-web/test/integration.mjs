@@ -20,6 +20,9 @@ try{
  const login=await post('account/login',{username:'integration',password:'test-password-123456'},cookie);assert.equal(login.status,200);const account=login.headers.get('set-cookie').split(';')[0];
  assert.equal((await post('conversations',{title:'Test chat'},account)).status,201);
  assert.equal((await post('preferences',{categories:['technology']},account)).status,200);
+ assert.equal((await post('community/settings',{enabled:true,name:'Integration',bio:''},account)).status,200);
+ assert.equal((await post('community/post',{text:'Hello community'},account)).status,200);
+ assert.equal((await (await fetch(api+'community/snapshot',{headers:{cookie:account}})).json()).posts[0].text,'Hello community');
  assert.equal((await post('logout',{},account)).status,200);
  assert.equal((await fetch(api+'history',{headers:{cookie:account}})).status,401);
  console.log('Next.js proxy integration passed');

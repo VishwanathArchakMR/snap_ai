@@ -25,6 +25,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
   const access=createAccess({passcode,now,hourlyLimit});
   const accounts=createStore({dir:dataDir,now});
   let busy=false;
+  const socialWrites=new Map();
   return http.createServer({requestTimeout:40000,headersTimeout:10000},async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -63,6 +64,23 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
+      if(path?.startsWith('/api/v1/community/')){
+        if(!user)return json(403,{error:'Sign in to a persistent account first.'});
+        const action=path.slice('/api/v1/community/'.length);
+        if(req.method==='GET'&&action==='settings')return json(200,accounts.social.settings(user.id));
+        if(req.method==='GET'&&action==='snapshot')return json(200,accounts.social.snapshot(user.id));
+        if(req.method==='POST'){
+          const body=await readJson(req,8192);
+          if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+          const current=now();
+          for(const [key,times] of socialWrites)if(!times.some(t=>t>current-60000))socialWrites.delete(key);
+          const times=(socialWrites.get(user.id)||[]).filter(t=>t>current-60000);
+          if(times.length>=30)return json(429,{error:'Community write limit reached.'});
+          times.push(current);socialWrites.set(user.id,times);
+          return json(200,action==='settings'?accounts.social.update(user.id,body):accounts.social.perform(user.id,action,body));
+        }
+        return json(404,{error:'Not found.'});
+      }
       if(path==='/api/v1/preferences'){
         if(!user)return json(403,{error:'Sign in to a persistent account to save preferences.'});
         if(req.method==='GET')return json(200,accounts.getPreferences(user.id));

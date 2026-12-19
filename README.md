@@ -30,6 +30,10 @@ Open http://127.0.0.1:3000. The new responsive workspace provides Vision, Conver
 
 A Flutter development client implements camera/gallery input, vision, conversations, discovery, history and settings against the same local API. See [Android setup](apps/snap-ai-mobile/README.md). Use USB/ADB port forwarding; do not expose the backend on a public network. The Android platform is generated from a clean Flutter template by the preparation script; iOS and release builds are not implemented.
 
+## Local community (Phase 7)
+
+The Next.js Community tab supports opt-in profiles, text posts, likes, direct messages, unread counts, blocking, sender/author deletion and reports. It refreshes every three seconds while the tab is open; no WebSocket or push notifications yet. All data stays in the same local account store, unencrypted at rest. Community is disabled by default; disabling hides profile and content but retains it. Deleting an account removes its community content and messages. Reports hide content for the reporter and are retained in the local JSON store for operator review; no automatic moderation or admin dashboard is implemented. No AI chat or image is shared automatically. Community is for trusted local accounts only; mobile and legacy browser community UI are not implemented yet.
+
 ## Persistent accounts and chat
 
 Unlock using the terminal access code, create a local account, sign out, then sign in using the username and password. Passwords are salted and hashed with scrypt. Accounts and saved text conversations persist in `.snap-ai/accounts.json` (override the directory with `SNAP_DATA_DIR`). The JSON store is local, not encrypted at rest, and intended for one server process only. Do not share the data directory. It is excluded from Git. Delete individual conversations or delete the account in the UI; backups and filesystem remnants are outside application deletion control.
@@ -81,7 +85,9 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 3. Persistent local accounts, isolated text conversations, consent and deletion controls (CI passed).
 4. Local evidence-linked recommendation retrieval, preferences and fixture evaluation (CI passed).
 5. Next.js local workspace and API proxy (production build and integration CI passed).
-6. Flutter Android development client (implemented; new CI pending).
-7. Only then activate multi-service Docker, deployment and monitoring workflows.
+6. Flutter Android development client (analysis, widget test and live API integration passed; APK build failed on Maven HTTP 429; caching/retry added).
+7. Local community, direct messages and polling-based updates (implemented; CI pending).
+8. Custom AI models and edge intelligence (planned).
+9. Multi-service Docker, deployment and monitoring workflows (planned).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Do not run the old full-stack Makefile or Compose commands expecting a working deployment. No model has been trained or scale-tested.
