@@ -1,5 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {recommend} from './recommendations.mjs';
+import {makePlan,validateSteps} from './plan-schema.mjs';
 const id=()=>randomBytes(16).toString('hex');
 export function createAssistant({read,write,fail,now=Date.now}){
  const user=(s,u)=>s.users.find(x=>x.id===u)||fail(404,'Account not found.');
@@ -20,21 +21,27 @@ export function createAssistant({read,write,fail,now=Date.now}){
   else if(guide)steps=[{tool:'search_guides',text:clean(guide[1],900,'Query')}];
   else if(count)steps=[{tool:'count_words',text:clean(count[1],900,'Text')}];
   else fail(400,'Supported commands: Note: ..., Tasks: first; second, Guide: ..., Word count: ...');
-  return {id:id(),goal,steps,createdAt:stamp()};
+  return makePlan(goal,steps,fail,now);
  }
  function execute(u,plan){
   const old=get(read(),u).receipts.find(x=>x.id===plan.id);
   if(old)return structuredClone(old);
+  const steps=validateSteps(plan.steps,fail);
   return mutate(u,d=>{
-   if(d.notes.length+plan.steps.filter(x=>x.tool==='save_note').length>50||d.tasks.length+plan.steps.filter(x=>x.tool==='create_task').length>100)fail(409,'Workspace limit reached. Delete old entries.');
-   const results=plan.steps.map(step=>{
+   if(d.notes.length+steps.filter(x=>x.tool==='save_note').length>50||d.tasks.length+steps.filter(x=>x.tool==='create_task').length>100)fail(409,'Workspace limit reached. Delete old entries.');
+   const results=[];
+   for(const [index,step] of steps.entries()){
+    if(step.dependsOn.some(i=>results[i].status!=='completed')){results.push({step:index,tool:step.tool,status:'skipped',evidence:{reason:'Required earlier step did not complete.'}});continue;}
+    const run=()=>{
     if(step.tool==='save_note'){const entry={id:id(),text:step.text,createdAt:stamp()};d.notes.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
     if(step.tool==='create_task'){const entry={id:id(),text:step.text,done:false,createdAt:stamp()};d.tasks.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
     if(step.tool==='search_guides'){const found=recommend(step.text,user(read(),u).preferences||{categories:[]});return {tool:step.tool,status:found.results.length?'completed':'no_match',evidence:{results:found.results.map(x=>({id:x.id,title:x.title,evidence:x.evidence,actions:x.actions,source:x.source})),notice:found.notice}};}
     if(step.tool==='count_words'){return {tool:step.tool,status:'completed',evidence:{words:step.text.trim().split(/\s+/u).length,characters:[...step.text].length}};}
     fail(400,'Unknown tool.');
-   });
-   const receipt={id:plan.id,goal:plan.goal,results,completedAt:stamp()};d.receipts.unshift(receipt);d.receipts=d.receipts.slice(0,20);return receipt;
+    };
+    results.push({step:index,...run()});
+   }
+   const receipt={id:plan.id,goal:plan.goal,results,completedAt:stamp(),source:plan.source||'local'};d.receipts.unshift(receipt);d.receipts=d.receipts.slice(0,20);return receipt;
   });
  }
  function snapshot(u){return structuredClone(get(read(),u));}
