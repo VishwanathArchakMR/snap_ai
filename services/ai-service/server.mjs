@@ -70,6 +70,42 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
+      if(path?.startsWith('/api/v1/assistant/')){
+        if(!user)return json(403,{error:'Sign in to a persistent account first.'});
+        const action=path.slice('/api/v1/assistant/'.length);
+        if(req.method==='GET'&&action==='workspace')return json(200,accounts.assistant.snapshot(user.id));
+        if(req.method!=='POST')return json(404,{error:'Not found.'});
+        const body=await readJson(req,8192);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        const current=now(),times=(session.value.assistantWrites||[]).filter(x=>x>current-60000);
+        if(times.length>=30)return json(429,{error:'Assistant request limit reached.'});
+        times.push(current);session.value.assistantWrites=times;
+        if(action==='plan'){
+          const plan=accounts.assistant.plan(body.goal);
+          session.value.pendingPlan={...plan,expires:current+5*60000};
+          return json(200,plan);
+        }
+        if(action==='execute'){
+          const plan=session.value.pendingPlan;
+          if(body.approve!==true)return json(400,{error:'Explicit approval is required.'});
+          if(!plan||plan.id!==body.id||plan.expires<=current)return json(409,{error:'Plan expired or replaced. Create a new plan.'});
+          const receipt=accounts.assistant.execute(user.id,plan);
+          session.value.pendingPlan=null;
+          return json(200,receipt);
+        }
+        if(action==='cancel'){session.value.pendingPlan=null;return json(200,{cancelled:true});}
+        if(['complete-task','delete-task','delete-note','clear-receipts'].includes(action))return json(200,accounts.assistant.change(user.id,action,body));
+        return json(404,{error:'Not found.'});
+      }
+      if(path==='/api/v1/conversations/from-analysis'&&req.method==='POST'){
+        if(!user)return json(403,{error:'Sign in to a persistent account first.'});
+        const body=await readJson(req,4096);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        if(body.save!==true)return json(400,{error:'Explicit evidence saving consent required.'});
+        const e=session.value.latestAnalysis;
+        if(!e||body.evidenceId!==e.id)return json(404,{error:'Analysis evidence expired or replaced.'});
+        return json(201,accounts.createConversation(user.id,body.title,e.evidence));
+      }
       if(path?.startsWith('/api/v1/community/')){
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         const action=path.slice('/api/v1/community/'.length);
@@ -142,7 +178,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
             if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
             if(!access.charge())return json(429,{error:'Hourly analysis limit reached.'});
-            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent},{env,fetchImpl});
+            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence},{env,fetchImpl});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
             return json(200,accounts.append(user.id,cid,body.message.trim(),answer));
           }finally{busy=false;}
@@ -156,7 +192,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         return json(200,{authenticated:false});
       }
       if(req.method==='POST'&&path==='/api/v1/history/clear'){
-        await readJson(req,2048);session.value.history=[];return json(200,{items:[]});
+        await readJson(req,2048);session.value.history=[];session.value.latestAnalysis=null;return json(200,{items:[]});
       }
       if(req.method!=='POST'||path!=='/api/v1/analyze')return json(404,{error:'Not found.'});
       if(busy)return json(429,{error:'An analysis is already running.'});
@@ -165,6 +201,10 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       try{
         const body=await readJson(req,Math.ceil(MAX_BYTES/3)*4+4096);
         const result=await analyze(body,{env,fetchImpl});
+        if(access.session(req.headers.cookie)){
+          result.evidenceId=randomBytes(16).toString('hex');
+          session.value.latestAnalysis={id:result.evidenceId,evidence:{mode:result.mode,metadata:result.metadata,answer:result.answer?.slice(0,8000)??null,notice:result.notice,question:typeof body.question==='string'?body.question.slice(0,500):'',at:new Date(now()).toISOString()}};
+        }
         if(body.remember===true&&access.session(req.headers.cookie))access.remember(session.value,result,body.question||'');
         return json(200,result);
       }finally{busy=false;}

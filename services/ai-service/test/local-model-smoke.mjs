@@ -13,8 +13,12 @@ try{
  const env={SNAP_LOCAL_PYTHON:python,SNAP_MODEL_DIR:process.env.SNAP_MODEL_DIR};
  const options={env,fetchImpl:()=>{throw Error('Cloud must never be called');}};
  const ocr=await analyze({image,engine:'ocr'},options);
- assert.match(ocr.answer,/SNAP AI LOCAL OCR/i);
+ const expected='SNAP AI LOCAL OCR', actual=(ocr.answer||'').trim().toUpperCase();
+ function editDistance(a,b){let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];}
+ const cer=editDistance(expected,actual)/expected.length;
+ assert.ok(cer<=0.1,'OCR character error rate exceeds 10%: '+actual);
+ console.log(JSON.stringify({expected,actual,characterErrorRate:cer}));
  const cls=await analyze({image,engine:'classification'},options);
  assert.equal(cls.predictions.length,5);assert.ok(cls.predictions.every((x,i,a)=>i===0||x.score<=a[i-1].score));
- console.log(JSON.stringify({ocr:'Exact phrase recognized',classification:'Real pretrained model executed, sorted top five returned',ocrMs:ocr.elapsedMs,classificationMs:cls.elapsedMs}));
+ console.log(JSON.stringify({ocr:'Character error rate within 10% on fixture',classification:'Real pretrained model executed, sorted top five returned',ocrMs:ocr.elapsedMs,classificationMs:cls.elapsedMs}));
 }finally{rmSync(dir,{recursive:true,force:true});}

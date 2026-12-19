@@ -32,7 +32,7 @@ Start Next.js or Android using existing instructions. Select the processing engi
 - Worker reads bytes over stdin, restricts dimensions to 16 MP, rejects animated images, decodes locally with Pillow, limits CPU threads, input/output and timeout. No application-level image storage; runtime/OS memory may retain data. Local results can be remembered in session only by opt-in. Questions are used only in cloud mode. OCR text is untrusted data, never executable instructions.
 
 ## Verification
-Backend tests verify route selection and no automatic cloud calls. CI installs the real runtimes, verifies model weights, generates a printed English fixture and checks OCR text and actual classification output. This is a smoke test, not a real-world accuracy benchmark. No live provider requests, no native mobile inference or multimodal image chat yet.
+Backend tests verify route selection and no automatic cloud calls. CI installs the real runtimes, verifies model weights, generates a printed English fixture and checks OCR character error rate (maximum 10% on one fixture) and actual classification output. This is a smoke test, not a real-world accuracy benchmark. No live provider requests, no native mobile inference or multimodal image chat yet.
 
 ## Sources
 - https://huggingface.co/onnxmodelzoo/mobilenetv2-12 — Apache-2.0 model, preprocessing and ImageNet classes.

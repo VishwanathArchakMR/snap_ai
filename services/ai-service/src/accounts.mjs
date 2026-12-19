@@ -3,6 +3,7 @@ import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} f
 import {join} from 'node:path';
 import {community,removeCommunityAccount} from './community.mjs';
 import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
+import {createAssistant} from './assistant.mjs';
 
 export class AccountError extends Error {constructor(status,message){super(message);this.status=status;}}
 const fail=(status,message)=>{throw new AccountError(status,message);};
@@ -53,11 +54,11 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
     if(!timingSafeEqual(candidate,u?Buffer.from(u.passwordHash,'hex'):Buffer.alloc(64))||!u)return null;
     return {id:u.id,username:u.username};
   }
-  function createConversation(user,title){
+  function createConversation(user,title,evidence=null){
     const u=userFor(user);
     if(u.conversations.length>=20)fail(409,'Conversation limit reached. Delete an old conversation.');
     if(typeof title!=='string'||!title.trim()||title.length>100)fail(400,'Title must be 1–100 characters.');
-    const c={id:id(),title:title.trim(),updatedAt:new Date(now()).toISOString(),messages:[]};
+    const c={id:id(),title:title.trim(),updatedAt:new Date(now()).toISOString(),messages:[],...(evidence?{evidence}:{})};
     const next=structuredClone(state);lookup(next,user).conversations.unshift(c);commit(next);return structuredClone(c);
   }
   function list(user){return userFor(user).conversations.map(({id,title,updatedAt,messages})=>({id,title,updatedAt,turns:messages.length/2})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));}
@@ -74,5 +75,6 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
   function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});
-  return {register,authenticate,createConversation,list,get,append,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  const assistant=createAssistant({read:()=>state,write:commit,fail,now});
+  return {assistant,register,authenticate,createConversation,list,get,append,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }

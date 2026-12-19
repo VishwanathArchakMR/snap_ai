@@ -1,0 +1,51 @@
+import {randomBytes} from 'node:crypto';
+import {recommend} from './recommendations.mjs';
+const id=()=>randomBytes(16).toString('hex');
+export function createAssistant({read,write,fail,now=Date.now}){
+ const user=(s,u)=>s.users.find(x=>x.id===u)||fail(404,'Account not found.');
+ const get=(s,u)=>user(s,u).assistant||{notes:[],tasks:[],receipts:[]};
+ const clean=(x,max,label)=>{if(typeof x!=='string'||!x.trim()||x.length>max)fail(400,label+' must be 1–'+max+' characters.');return x.trim();};
+ const mutate=(u,fn)=>{const s=structuredClone(read()),x=user(s,u);x.assistant=get(s,u);const result=fn(x.assistant);write(s);return structuredClone(result);};
+ const stamp=()=>new Date(now()).toISOString();
+ // Deliberately finite local commands. No model-produced shell, URL, or file access.
+ function plan(goal){
+  goal=clean(goal,1000,'Goal');
+  let steps;
+  const note=/^(?:save note|note)\s*:\s*([\s\S]+)$/i.exec(goal);
+  const task=/^(?:create tasks|tasks|checklist)\s*:\s*([\s\S]+)$/i.exec(goal);
+  const guide=/^(?:find guide|guide|search guides)\s*:\s*([\s\S]+)$/i.exec(goal);
+  const count=/^(?:count words|word count)\s*:\s*([\s\S]+)$/i.exec(goal);
+  if(note)steps=[{tool:'save_note',text:clean(note[1],900,'Note')}];
+  else if(task){const items=task[1].split(/\r?\n|;/).map(x=>x.trim()).filter(Boolean);if(items.length<1||items.length>8)fail(400,'Provide 1–8 tasks separated by semicolons or newlines.');steps=items.map(x=>({tool:'create_task',text:clean(x,200,'Task')}));}
+  else if(guide)steps=[{tool:'search_guides',text:clean(guide[1],900,'Query')}];
+  else if(count)steps=[{tool:'count_words',text:clean(count[1],900,'Text')}];
+  else fail(400,'Supported commands: Note: ..., Tasks: first; second, Guide: ..., Word count: ...');
+  return {id:id(),goal,steps,createdAt:stamp()};
+ }
+ function execute(u,plan){
+  const old=get(read(),u).receipts.find(x=>x.id===plan.id);
+  if(old)return structuredClone(old);
+  return mutate(u,d=>{
+   if(d.notes.length+plan.steps.filter(x=>x.tool==='save_note').length>50||d.tasks.length+plan.steps.filter(x=>x.tool==='create_task').length>100)fail(409,'Workspace limit reached. Delete old entries.');
+   const results=plan.steps.map(step=>{
+    if(step.tool==='save_note'){const entry={id:id(),text:step.text,createdAt:stamp()};d.notes.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
+    if(step.tool==='create_task'){const entry={id:id(),text:step.text,done:false,createdAt:stamp()};d.tasks.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
+    if(step.tool==='search_guides'){const found=recommend(step.text,user(read(),u).preferences||{categories:[]});return {tool:step.tool,status:found.results.length?'completed':'no_match',evidence:{results:found.results.map(x=>({id:x.id,title:x.title,evidence:x.evidence,actions:x.actions,source:x.source})),notice:found.notice}};}
+    if(step.tool==='count_words'){return {tool:step.tool,status:'completed',evidence:{words:step.text.trim().split(/\s+/u).length,characters:[...step.text].length}};}
+    fail(400,'Unknown tool.');
+   });
+   const receipt={id:plan.id,goal:plan.goal,results,completedAt:stamp()};d.receipts.unshift(receipt);d.receipts=d.receipts.slice(0,20);return receipt;
+  });
+ }
+ function snapshot(u){return structuredClone(get(read(),u));}
+ function change(u,action,b){
+  return mutate(u,d=>{
+   if(action==='complete-task'){const t=d.tasks.find(x=>x.id===b.id);if(!t)fail(404,'Task not found.');if(typeof b.done!=='boolean')fail(400,'Choose task completion state.');t.done=b.done;}
+   else if(action==='delete-task'||action==='delete-note'){const key=action==='delete-task'?'tasks':'notes';if(!d[key].some(x=>x.id===b.id))fail(404,'Entry not found.');d[key]=d[key].filter(x=>x.id!==b.id);d.receipts=d.receipts.filter(x=>!x.results.some(y=>y.evidence?.id===b.id));}
+   else if(action==='clear-receipts')d.receipts=[];
+   else fail(404,'Unknown action.');
+   return d;
+  });
+ }
+ return {plan,execute,snapshot,change};
+}
