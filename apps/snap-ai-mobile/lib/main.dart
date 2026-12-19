@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'snap_api.dart';
+import 'mobile_assistant.dart';
 
 void main() => runApp(SnapApp(api: SnapApi()));
 
@@ -184,6 +185,7 @@ class _WorkspaceState extends State<Workspace> {
     ...history.map((h)=>panel([Text(h['question']?.toString().isNotEmpty==true?h['question'].toString():'Image analysis',style:const TextStyle(fontWeight:FontWeight.bold)),
       Text("${h['at']} · ${h['mode']}"),SelectableText((h['answer']??h['notice']).toString())])),
   ]);
+  Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     heading('Settings'),panel([Text(user==null?'Local guest':'Signed in as $user'),
       if(user==null)...[field(username,'New username',max:32),field(password,'Password (12+ characters)',secret:true,max:128),
@@ -197,7 +199,7 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   @override
   Widget build(BuildContext context){
-    final pages=[vision,conversation,discover,historyPage,settings];
+    final pages=[vision,conversation,discover,historyPage,assistantPage,settings];
     return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
       body:SafeArea(child:Column(children:[
         if(busy)const LinearProgressIndicator(),
@@ -205,7 +207,7 @@ class _WorkspaceState extends State<Workspace> {
         if(info!=null)Padding(padding:const EdgeInsets.all(12),child:Text(info!)),
         Expanded(child:ListView(key:ValueKey(signed?tab:-1),padding:const EdgeInsets.all(16),children:[signed?pages[tab]():login()])),
       ])),
-      bottomNavigationBar:signed?NavigationBar(selectedIndex:tab,onDestinationSelected:busy?null:(i)=>setState(()=>tab=i),
-        destinations:const [NavigationDestination(icon:Icon(Icons.camera_alt_outlined),label:'Vision'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'Chat'),NavigationDestination(icon:Icon(Icons.explore_outlined),label:'Discover'),NavigationDestination(icon:Icon(Icons.history),label:'History'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')]):null);
+      bottomNavigationBar:signed?NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,selectedIndex:tab,onDestinationSelected:busy?null:(i)=>setState(()=>tab=i),
+        destinations:const [NavigationDestination(icon:Icon(Icons.camera_alt_outlined),label:'Vision'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'Chat'),NavigationDestination(icon:Icon(Icons.explore_outlined),label:'Discover'),NavigationDestination(icon:Icon(Icons.history),label:'History'),NavigationDestination(icon:Icon(Icons.task_alt),label:'Assistant'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')]):null);
   }
 }
