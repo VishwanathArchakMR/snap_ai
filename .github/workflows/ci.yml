@@ -99,3 +99,18 @@ jobs:
         run: docker compose -f deploy/pilot/compose.yaml logs --tail 100
       - if: always()
         run: docker compose -f deploy/pilot/compose.yaml down -v
+  local-intelligence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+      - run: python -m pip install -r services/ai-service/src/analysis/local-requirements.txt
+      - run: python services/ai-service/src/analysis/setup_models.py .snap-models
+      - run: SNAP_LOCAL_PYTHON="$(command -v python)" SNAP_MODEL_DIR="$PWD/.snap-models" node services/ai-service/test/local-model-smoke.mjs

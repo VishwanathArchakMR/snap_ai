@@ -44,6 +44,10 @@ Train and reproduce the artifact: `cd apps/snap-ai-web` then `npm run train:edge
 
 Run the implemented backend and web application in two non-root containers using [the private deployment guide](deploy/pilot/README.md). SQLite is optional for the host runtime and the default in the Docker stack. Existing JSON data can be migrated on first SQLite open; the source file is retained. The deployment binds the web port to host loopback and does not publish the backend API or database. Readiness, privacy-minimized structured request logs and internal aggregate metrics are included. This is a private single-host pilot, not public production infrastructure or an actual cloud deployment.
 
+## Optional local pretrained intelligence (Phase 10)
+
+Next.js and Android Vision now expose explicit metadata, English OCR, MobileNetV2 classification and consent-controlled cloud vision modes. Install the optional host-local CPU engines using [the local intelligence guide](docs/local-intelligence.md). Model provisioning verifies the published weight checksum. No automatic cloud fallback. The existing private Docker stack does not yet include the optional engines.
+
 ## Persistent accounts and chat
 
 Unlock using the terminal access code, create a local account, sign out, then sign in using the username and password. Passwords are salted and hashed with scrypt. Accounts and saved text conversations persist in `.snap-ai/accounts.json` (override the directory with `SNAP_DATA_DIR`). The JSON store is local, not encrypted at rest, and intended for one server process only. Do not share the data directory. It is excluded from Git. Delete individual conversations or delete the account in the UI; backups and filesystem remnants are outside application deletion control.
@@ -98,6 +102,7 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 6. Flutter Android development client (APK and integration CI passed).
 7. Local community, direct messages and polling-based updates (backend and frontend CI passed).
 8. Experimental trained browser-local shape classifier (training, evaluation and build CI passed).
-9. Private Docker stack, SQLite migration and observability (implemented; CI pending).
+9. Private Docker stack, SQLite migration and observability (container build/restart CI passed).
+10. Optional local pretrained classification and English OCR (implemented; live-runtime CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.

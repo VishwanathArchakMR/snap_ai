@@ -1,3 +1,4 @@
+import {localVision} from './local-vision.mjs';
 export const MAX_BYTES = 5 * 1024 * 1024;
 export class InputError extends Error {}
 export function inspectImage(dataUrl) {
@@ -33,9 +34,14 @@ export function inspectImage(dataUrl) {
   if(!width||!height||width>12000||height>12000||width*height>40000000) throw new InputError('Image dimensions are invalid or too large.');
   return {mime, bytes:bytes.length, width, height};
 }
-export async function analyze({image, question='', consent=false}={}, {env=process.env, fetchImpl=fetch}={}) {
+export async function analyze({image, question='', consent=false, engine='legacy'}={}, {env=process.env, fetchImpl=fetch}={}) {
   const metadata=inspectImage(image);
   if(typeof question!=='string'||question.length>500) throw new InputError('Question must be at most 500 characters.');
+  if(!['legacy','metadata','ocr','classification','cloud'].includes(engine))throw new InputError('Unknown vision engine.');
+  if(engine==='ocr'||engine==='classification')return localVision(engine,image,metadata,{env});
+  if(engine==='metadata')return {mode:'metadata',metadata,answer:null,notice:'Local header inspection only. No image sent to an AI provider.'};
+  if(engine==='cloud'&&consent!==true)throw new InputError('Explicit cloud vision consent required.');
+  if(engine==='cloud'&&(!env.OPENAI_API_KEY||!env.SNAP_VISION_MODEL))throw new InputError('Cloud vision is not configured.');
   if(consent!==true) return {mode:'metadata',metadata,answer:null,notice:'Local header inspection only. No image sent to an AI provider.'};
   if(!env.OPENAI_API_KEY||!env.SNAP_VISION_MODEL) return {mode:'metadata',metadata,answer:null,notice:'Vision provider not configured. No image sent.'};
   const response=await fetchImpl('https://api.openai.com/v1/responses',{

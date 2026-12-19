@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {analyze,InputError,MAX_BYTES} from './src/analysis/vision.mjs';
+import {LocalVisionError,localCapabilities} from './src/analysis/local-vision.mjs';
 import {createAccess} from './src/access.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {reply} from './src/chat.mjs';
@@ -40,7 +41,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     if(req.headers.origin&&req.headers.origin!=='http://'+host)return json(403,{error:'Cross-origin request rejected.'});
     if(req.headers['sec-fetch-site']==='cross-site')return json(403,{error:'Cross-site request rejected.'});
     const path=req.url?.split('?')[0];
-    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL)});
+    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL),localEngines:localCapabilities(env)});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
     if(req.method==='GET'&&path==='/metrics')return json(200,metrics.snapshot());
     if(req.method==='GET'&&assets.has(path)){
@@ -167,7 +168,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(body.remember===true&&access.session(req.headers.cookie))access.remember(session.value,result,body.question||'');
         return json(200,result);
       }finally{busy=false;}
-    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
+    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;
   server.on('close',()=>accounts.close());

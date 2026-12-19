@@ -17,3 +17,7 @@ next-env.d.ts
 .flutter-plugins-dependencies
 
 /snap-backup/
+
+.snap-models/
+.snap-venv/
+__pycache__/

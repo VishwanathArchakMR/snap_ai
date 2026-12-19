@@ -36,6 +36,7 @@ class _WorkspaceState extends State<Workspace> {
   bool busy=false, signed=false, consent=false, remember=false, chatConsent=false;
   int tab=0;
   String? user, error, info;
+  String engine='metadata';
   String health='Checking backend';
   Uint8List? image;
   String? mime;
@@ -56,7 +57,7 @@ class _WorkspaceState extends State<Workspace> {
     api.close();super.dispose();
   }
   void reset(){
-    api.clearSession();signed=false;user=null;tab=0;consent=false;remember=false;chatConsent=false;
+    api.clearSession();signed=false;user=null;tab=0;engine='metadata';consent=false;remember=false;chatConsent=false;
     image=null;mime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
     for(final c in [code,username,password,question,query,title,message]){c.clear();}
   }
@@ -101,7 +102,7 @@ class _WorkspaceState extends State<Workspace> {
     if(image==null)throw const ApiException(400,'Select an image first.');
     try{
       final d=await api.call('analyze',{'image':'data:$mime;base64,${base64Encode(image!)}',
-        'question':question.text,'consent':consent,'remember':remember});
+        'question':question.text,'engine':engine,'consent':engine=='cloud'&&consent,'remember':remember});
       if(mounted)setState(()=>analysis=d);
       await refresh();
     }finally{if(mounted)setState(()=>consent=false);}
@@ -138,14 +139,16 @@ class _WorkspaceState extends State<Workspace> {
       if(image!=null) ...[Image.memory(image!,height:220,fit:BoxFit.contain,cacheWidth:1000,
         errorBuilder:(context,error,stack)=>const Text('Preview unavailable.')),const SizedBox(height:8)],
       field(question,'Ask about this image',max:500,lines:3),
-      toggle('Send image to configured AI provider (charges may apply)',consent,(v)=>consent=v),
+      DropdownButtonFormField<String>(initialValue:engine,decoration:const InputDecoration(labelText:'Processing engine'),items:const [DropdownMenuItem(value:'metadata',child:Text('Metadata only')),DropdownMenuItem(value:'ocr',child:Text('Local English OCR')),DropdownMenuItem(value:'classification',child:Text('Local MobileNetV2')),DropdownMenuItem(value:'cloud',child:Text('Cloud vision'))],onChanged:busy?null:(v)=>setState((){engine=v??'metadata';consent=false;analysis=null;})),
+      const Text('Local engines require setup on the backend computer. No automatic cloud fallback.'),
+      if(engine=='cloud')toggle('Send image to configured AI provider (charges may apply)',consent,(v)=>consent=v),
       toggle('Remember result in this session only',remember,(v)=>remember=v),
       button('Analyze image',analyze),
     ]),
     if(analysis!=null)panel([
       heading('Evidence and interpretation'),Text('Mode: ${analysis!['mode']}'),
       Text('Dimensions: ${analysis!['metadata']['width']} × ${analysis!['metadata']['height']}'),
-      Text(analysis!['answer']?.toString()??'No semantic interpretation in metadata mode.'),
+      Text(analysis!['answer']?.toString()??'No text or reliable classification returned.'),
       const SizedBox(height:8),Text(analysis!['notice'].toString()),
       button('Discover related guides',() async {if(mounted)setState((){final text=question.text.isNotEmpty?question.text:analysis!['answer']?.toString()??'';query.text=text.length>1000?text.substring(0,1000):text;tab=2;});}),
     ]),
