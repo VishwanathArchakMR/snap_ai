@@ -14,11 +14,11 @@ export default function Community({userId}:{userId:string}){
  const [name,setName]=useState(''),[bio,setBio]=useState(''),[enabled,setEnabled]=useState(false),[post,setPost]=useState(''),[peer,setPeer]=useState(''),[message,setMessage]=useState('');
  const locked=useRef(false);
  const alive=useRef(true);
- useEffect(()=>{alive.current=true;request<Settings>('settings').then(d=>{if(alive.current){setSettings(d);setName(d.name);setBio(d.bio);setEnabled(d.enabled);}}).catch(e=>{if(alive.current)setError(e.message);});return()=>{alive.current=false;};},[userId]);
+ useEffect(()=>{alive.current=true;request<Settings>('settings').then(d=>{if(alive.current){setSettings(d);setName(d.name);setBio(d.bio);setEnabled(d.enabled);}}).catch(e=>{if(alive.current)setError(e instanceof Error?e.message:'Community unavailable.');});return()=>{alive.current=false;};},[userId]);
  useEffect(()=>{
   if(!settings?.enabled){setSnapshot(null);return;}
   let stopped=false;let pending=false;
-  async function poll(){if(pending||locked.current)return;pending=true;try{const d=await request<Snapshot>('snapshot');if(!stopped&&!locked.current)setSnapshot(d);}catch(e){if(!stopped){setSnapshot(null);setError(e.message);}}finally{pending=false;}}
+  async function poll(){if(pending||locked.current)return;pending=true;try{const d=await request<Snapshot>('snapshot');if(!stopped&&!locked.current)setSnapshot(d);}catch(e){if(!stopped){setSnapshot(null);setError(e instanceof Error?e.message:'Community unavailable.');}}finally{pending=false;}}
   void poll();const timer=setInterval(poll,3000);
   return()=>{stopped=true;clearInterval(timer);};
  },[settings?.enabled,userId]);

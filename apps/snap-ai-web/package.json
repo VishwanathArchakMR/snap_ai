@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "check": "node --check mvp/app.js",
-    "test:integration": "node test/integration.mjs"
+    "test:integration": "node test/integration.mjs",
+    "train:edge": "node tool/train-edge.mjs",
+    "test:edge": "node --test test/edge-model.test.mjs && node tool/train-edge.mjs --check"
   },
   "dependencies": {
     "next": "16.5.3",
