@@ -15,12 +15,14 @@ export function createAssistant({read,write,fail,now=Date.now}){
   const note=/^(?:save note|note)\s*:\s*([\s\S]+)$/i.exec(goal);
   const task=/^(?:create tasks|tasks|checklist)\s*:\s*([\s\S]+)$/i.exec(goal);
   const guide=/^(?:find guide|guide|search guides)\s*:\s*([\s\S]+)$/i.exec(goal);
+  const search=/^(?:search workspace|find notes|find tasks)\s*:\s*([\s\S]+)$/i.exec(goal);
   const count=/^(?:count words|word count)\s*:\s*([\s\S]+)$/i.exec(goal);
   if(note)steps=[{tool:'save_note',text:clean(note[1],900,'Note')}];
   else if(task){const items=task[1].split(/\r?\n|;/).map(x=>x.trim()).filter(Boolean);if(items.length<1||items.length>8)fail(400,'Provide 1–8 tasks separated by semicolons or newlines.');steps=items.map(x=>({tool:'create_task',text:clean(x,200,'Task')}));}
   else if(guide)steps=[{tool:'search_guides',text:clean(guide[1],900,'Query')}];
+  else if(search)steps=[{tool:'search_workspace',text:clean(search[1],200,'Query')}];
   else if(count)steps=[{tool:'count_words',text:clean(count[1],900,'Text')}];
-  else fail(400,'Supported commands: Note: ..., Tasks: first; second, Guide: ..., Word count: ...');
+  else fail(400,'Supported commands: Note: ..., Tasks: first; second, Guide: ..., Word count: ..., Search workspace: ...');
   return makePlan(goal,steps,fail,now);
  }
  function execute(u,plan){
@@ -36,6 +38,7 @@ export function createAssistant({read,write,fail,now=Date.now}){
     if(step.tool==='save_note'){const entry={id:id(),text:step.text,createdAt:stamp()};d.notes.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
     if(step.tool==='create_task'){const entry={id:id(),text:step.text,done:false,createdAt:stamp()};d.tasks.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
     if(step.tool==='search_guides'){const found=recommend(step.text,user(read(),u).preferences||{categories:[]});return {tool:step.tool,status:found.results.length?'completed':'no_match',evidence:{results:found.results.map(x=>({id:x.id,title:x.title,evidence:x.evidence,actions:x.actions,source:x.source})),notice:found.notice}};}
+    if(step.tool==='search_workspace'){const terms=step.text.toLowerCase().split(/\s+/u);const match=x=>terms.every(t=>x.text.toLowerCase().includes(t));const notes=d.notes.filter(match).slice(0,10),tasks=d.tasks.filter(match).slice(0,10);return {tool:step.tool,status:notes.length||tasks.length?'completed':'no_match',evidence:{notes,tasks}};}
     if(step.tool==='count_words'){return {tool:step.tool,status:'completed',evidence:{words:step.text.trim().split(/\s+/u).length,characters:[...step.text].length}};}
     fail(400,'Unknown tool.');
     };
@@ -48,7 +51,7 @@ export function createAssistant({read,write,fail,now=Date.now}){
  function change(u,action,b){
   return mutate(u,d=>{
    if(action==='complete-task'){const t=d.tasks.find(x=>x.id===b.id);if(!t)fail(404,'Task not found.');if(typeof b.done!=='boolean')fail(400,'Choose task completion state.');t.done=b.done;}
-   else if(action==='delete-task'||action==='delete-note'){const key=action==='delete-task'?'tasks':'notes';if(!d[key].some(x=>x.id===b.id))fail(404,'Entry not found.');d[key]=d[key].filter(x=>x.id!==b.id);d.receipts=d.receipts.filter(x=>!x.results.some(y=>y.evidence?.id===b.id));}
+   else if(action==='delete-task'||action==='delete-note'){const key=action==='delete-task'?'tasks':'notes';if(!d[key].some(x=>x.id===b.id))fail(404,'Entry not found.');d[key]=d[key].filter(x=>x.id!==b.id);d.receipts=d.receipts.filter(x=>!x.results.some(y=>y.evidence?.id===b.id||y.evidence?.notes?.some(n=>n.id===b.id)||y.evidence?.tasks?.some(t=>t.id===b.id)));}
    else if(action==='clear-receipts')d.receipts=[];
    else fail(404,'Unknown action.');
    return d;
