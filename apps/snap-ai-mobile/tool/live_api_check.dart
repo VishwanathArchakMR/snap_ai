@@ -22,6 +22,13 @@ Future<void> main() async {
   check((await api.call("conversations/${chat['id']}"))['evidence']['mode']=='metadata','visual evidence retrieved');
   check(chat['id']!=null,'conversation creation');
   try{await api.call("conversations/${chat['id']}/message",{'message':'hello','consent':false});throw StateError('missing consent accepted');}on ApiException catch(e){check(e.status==400,'consent required');}
+  final plan=await api.call('assistant/plan',{'goal':'Tasks: Mobile integration task; Second task','mode':'local'});
+  final receipt=await api.call('assistant/execute',{'id':plan['id'],'approve':true});
+  check(receipt['results'].length==2,'assistant execution');
+  final tasks=(await api.call('assistant/workspace'))['tasks'];
+  check(tasks.length==2,'persisted checklist');
+  await api.call('assistant/complete-task',{'id':tasks[0]['id'],'done':true});
+  check((await api.call('assistant/workspace'))['tasks'][0]['done']==true,'task completion');
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}

@@ -23,6 +23,14 @@ try{
  assert.equal((await post('community/settings',{enabled:true,name:'Integration',bio:''},account)).status,200);
  assert.equal((await post('community/post',{text:'Hello community'},account)).status,200);
  assert.equal((await (await fetch(api+'community/snapshot',{headers:{cookie:account}})).json()).posts[0].text,'Hello community');
+ const plan=await (await post('assistant/plan',{goal:'Tasks: Web integration task; Review result',mode:'local'},account)).json();
+ assert.equal(plan.steps.length,2);
+ assert.equal((await post('assistant/execute',{id:plan.id,approve:false},account)).status,400);
+ assert.equal((await post('assistant/execute',{id:plan.id,approve:true},account)).status,200);
+ const workspace=await (await fetch(api+'assistant/workspace',{headers:{cookie:account}})).json();assert.equal(workspace.tasks.length,2);
+ const evidence=await (await post('analyze',{image:png,engine:'metadata',question:'Web evidence'},account)).json();
+ const visual=await (await post('conversations/from-analysis',{evidenceId:evidence.evidenceId,title:'Visual chat',save:true},account)).json();assert.equal(visual.evidence.question,'Web evidence');
+ assert.equal((await post('conversations/'+visual.id+'/message',{message:'Inspect',image:png,consent:false},account)).status,400);
  assert.equal((await post('logout',{},account)).status,200);
  assert.equal((await fetch(api+'history',{headers:{cookie:account}})).status,401);
  console.log('Next.js proxy integration passed');

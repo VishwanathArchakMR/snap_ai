@@ -22,7 +22,7 @@ void main(){
    await tester.tap(find.text('Unlock'));
    await tester.pumpAndSettle();
    expect(find.text('Vision workspace'),findsOneWidget);
-   await tester.tap(find.text('Discover'));
+   await tester.tap(find.byIcon(Icons.explore_outlined));
    await tester.pumpAndSettle();
    await tester.enterText(find.byType(TextField).first,'wifi router');
    await tester.tap(find.text('Find guides'));

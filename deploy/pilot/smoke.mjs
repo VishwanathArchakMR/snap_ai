@@ -26,6 +26,8 @@ assert.equal((await post('community/settings',{enabled:true,name:'Container test
 assert.equal((await post('community/post',{text:'persisted container post'},account)).status,200);
 assert.equal((await post('preferences',{categories:['technology']},account)).status,200);
 assert.equal((await get('community/snapshot',account)).status,200);
+const plan=await (await post('assistant/plan',{goal:'Note: Docker persistence proof',mode:'local'},account)).json();
+assert.equal((await post('assistant/execute',{id:plan.id,approve:true},account)).status,200);
 compose('stop','web','backend');
 compose('up','-d','--force-recreate','--wait');
 await wait();
@@ -33,6 +35,7 @@ assert.equal((await get('preferences',account)).status,401);
 const fresh=cookie(await post('account/login',{username:'containeruser',password}));
 assert.deepEqual((await (await get('preferences',fresh)).json()).categories,['technology']);
 assert.equal((await (await get('community/snapshot',fresh)).json()).posts[0].text,'persisted container post');
+const assistant=await (await get('assistant/workspace',fresh)).json();assert.equal(assistant.notes[0].text,'Docker persistence proof');assert.equal(assistant.receipts[0].id,plan.id);
 const metrics=JSON.parse(compose('exec','-T','backend','node','-e',"fetch('http://127.0.0.1:8002/metrics').then(r=>r.text()).then(console.log)"));
 assert.ok(metrics.groups['access:2xx'].count>=1);
 console.log('Container startup, isolation, restart, persistence and metrics checks passed.');

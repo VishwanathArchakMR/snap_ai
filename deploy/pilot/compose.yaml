@@ -11,6 +11,7 @@ services:
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       SNAP_VISION_MODEL: "${SNAP_VISION_MODEL:-}"
       SNAP_CHAT_MODEL: "${SNAP_CHAT_MODEL:-}"
+      SNAP_PLANNER_MODEL: "${SNAP_PLANNER_MODEL:-}"
     volumes:
       - snap-data:/data
     ports:
