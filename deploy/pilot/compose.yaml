@@ -7,6 +7,7 @@ services:
     init: true
     restart: unless-stopped
     environment:
+      SNAP_DOCUMENT_PYTHON: "${SNAP_DOCUMENT_PYTHON:-/usr/bin/python3}"
       SNAP_ACCESS_CODE: "${SNAP_ACCESS_CODE:?Set a private access code of at least 24 characters}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       SNAP_VISION_MODEL: "${SNAP_VISION_MODEL:-}"

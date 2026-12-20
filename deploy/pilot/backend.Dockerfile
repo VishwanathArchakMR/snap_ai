@@ -1,4 +1,5 @@
 FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends python3 poppler-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production SNAP_STORAGE=sqlite SNAP_DATA_DIR=/data SNAP_LOG_JSON=1 PORT=8002
 COPY --chown=node:node services/ai-service/server.mjs ./services/ai-service/server.mjs
