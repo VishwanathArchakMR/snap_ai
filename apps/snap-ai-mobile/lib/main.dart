@@ -222,15 +222,15 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   Future<void> openRoute(Map<String,dynamic> r) async{
     if(r['requiresAccount']==true&&user==null){if(mounted)setState((){tab=5;info='Create an account and sign in to use this feature.';});return;}
-    final dest=r['destination'],input=r['input']?.toString()??'';
+    final dest=r['destination'],input=r['input']?.toString()??'',suggested=r['provider']?.toString();
     if(dest=='chat'&&input.isNotEmpty){
       final c=await api.call('conversations',{'title':input.length>100?input.substring(0,100):input});
-      if(mounted)setState((){chat=c;chatImage=null;chatMime=null;message.text=input;chatConsent=false;tab=1;});await refresh();return;
+      if(mounted)setState((){chat=c;chatImage=null;chatMime=null;message.text=input;if(providerNames.containsKey(suggested))chatProvider=suggested!;chatConsent=false;tab=1;});await refresh();return;
     }
     if(!mounted)return;
     setState((){
-      if(dest=='vision'){question.text=input;engine=r['engine']?.toString()??engine;consent=false;analysis=null;tab=0;}
-      else if(dest=='chat'){tab=1;}
+      if(dest=='vision'){question.text=input;engine=r['engine']?.toString()??engine;if(providerNames.containsKey(suggested))visionProvider=suggested!;consent=false;analysis=null;tab=0;}
+      else if(dest=='chat'){if(providerNames.containsKey(suggested))chatProvider=suggested!;chatConsent=false;tab=1;}
       else if(dest=='discover'){query.text=input;discovery=null;tab=2;}
       else if(dest=='history'){tab=3;}
       else if(dest=='assistant'){assistantGoal=input;assistantMode=r['planner']?.toString()??'local';tab=4;}
