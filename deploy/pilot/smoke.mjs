@@ -36,6 +36,15 @@ const goal=await (await post('progress/create',{title:'Read daily',category:'lea
 assert.equal((await post('progress/check-in',{id:goal.goals[0].id,date:goal.today,done:true},account)).status,200);
 const document=await (await post('library/add',{title:'Container document',text:'TCP provides reliable delivery.',save:true},account)).json();
 assert.ok(document.id);
+const learningCard=await (await post('learning/add',{deck:'CN',front:'What is TCP?',back:'Reliable transport'},account)).json();
+assert.equal((await post('learning/review',{id:learningCard.id,reviews:0,rating:'good'},account)).status,200);
+const pdfStream='BT /F1 18 Tf 30 100 Td (SNAP DOCUMENT) Tj ET';
+const pdfObjects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>','<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 150] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>','<< /Length '+pdfStream.length+' >>\nstream\n'+pdfStream+'\nendstream'];
+let pdf='%PDF-1.4\n',offsets=[];
+for(let i=0;i<pdfObjects.length;i++){offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+pdfObjects[i]+'\nendobj\n';}
+const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+const extracted=await (await post('library/extract',{file:Buffer.from(pdf).toString('base64'),format:'pdf',localProcess:true},account)).json();assert.match(extracted.text,/SNAP DOCUMENT/);
+assert.equal((await post('library/save-extraction',{extractionId:extracted.extractionId,title:'Extracted PDF',save:true},account)).status,201);
 compose('stop','web','backend');
 compose('up','-d','--force-recreate','--wait');
 await wait();
@@ -46,6 +55,8 @@ assert.equal((await (await get('community/snapshot',fresh)).json()).posts[0].tex
 const assistant=await (await get('assistant/workspace',fresh)).json();assert.equal(assistant.notes[0].text,'Docker persistence proof');assert.ok(assistant.receipts.some(r=>r.id===plan.id));assert.equal(assistant.tasks[0].dueDate,'2027-01-02');assert.equal(assistant.tasks[0].priority,'high');
 const progress=await (await get('progress/goals',fresh)).json();assert.equal(progress.goals[0].title,'Read daily');assert.equal(progress.goals[0].checkinsLast7,1);
 const source=await (await post('library/search',{query:'TCP reliable'},fresh)).json();assert.equal(source.results[0].documentId,document.id);
+const study=await (await get('learning/stats',fresh)).json();assert.equal(study.reviews,1);assert.equal(study.total,1);
+const extractedDocs=await (await get('library/list',fresh)).json();assert.ok(extractedDocs.documents.some(d=>d.title==='Extracted PDF'&&d.source==='pdf'));
 const metrics=JSON.parse(compose('exec','-T','backend','node','-e',"fetch('http://127.0.0.1:8002/metrics').then(r=>r.text()).then(console.log)"));
 assert.ok(metrics.groups['access:2xx'].count>=1);
 console.log('Container startup, isolation, restart, persistence and metrics checks passed.');

@@ -48,7 +48,12 @@ Future<void> main() async {
   final document=await api.call('library/add',{'title':'Mobile study notes','text':'TCP provides reliable delivery.','save':true});
   final sources=await api.call('library/search',{'query':'TCP reliable'});
   check(sources['results'][0]['documentId']==document['id'],'document retrieval');
+  final card=await api.call('learning/from-source',{'previewId':sources['previewId'],'ref':sources['results'][0]['ref'],'deck':'CN','front':'What is reliable delivery?','save':true});
+  check((await api.call('learning/due',{}))['cards'][0]['id']==card['id'],'source card due');
+  await api.call('learning/review',{'id':card['id'],'reviews':card['reviews'],'rating':'good'});
+  check((await api.call('learning/stats'))['reviews']==1,'review persisted');
   await api.call('library/delete',{'id':document['id']});
+  check((await api.call('learning/cards'))['cards'].isEmpty,'source deletion removes derived card');
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}
