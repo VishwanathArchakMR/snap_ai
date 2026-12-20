@@ -104,6 +104,10 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 
 Select OpenAI, Gemini or Claude for cloud chat and vision in web or Android. Configure backend keys and compatible model IDs using [the multi-provider guide](docs/multi-provider.md). No automatic fallback or paid call on startup. The cloud planner still uses OpenAI.
 
+## SNAP Knowledge
+
+Private text documents, OCR/analysis import, exact source retrieval and consent-bound cited cloud synthesis in web and Android. [Knowledge guide](docs/knowledge.md).
+
 ## Development sequence
 
 1. Image analysis vertical slice (previous CI passed).
@@ -120,6 +124,7 @@ Select OpenAI, Gemini or Claude for cloud chat and vision in web or Android. Con
 12. Dependency-aware AI planning, workspace search/export, Android assistant and multimodal conversations (CI passed after Android dialog fix).
 13. Task scheduling, editing, pinned notes, offline arithmetic, summaries and batch completion (CI passed).
 14. Unified product home, local intent routing, personal progress and Android community (all five CI jobs passed).
-15. Multi-provider cloud chat and vision, explicit provider consent and provenance (CI pending).
+15. Multi-provider cloud chat and vision, explicit provider consent and provenance (all five CI jobs passed).
+16. Private knowledge library and source-grounded answers (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.

@@ -45,6 +45,10 @@ Future<void> main() async {
   await api.call('community/post',{'text':'Hello from Android API'});
   final community=await api.call('community/snapshot');
   check(community['posts'][0]['text']=='Hello from Android API','mobile community post');
+  final document=await api.call('library/add',{'title':'Mobile study notes','text':'TCP provides reliable delivery.','save':true});
+  final sources=await api.call('library/search',{'query':'TCP reliable'});
+  check(sources['results'][0]['documentId']==document['id'],'document retrieval');
+  await api.call('library/delete',{'id':document['id']});
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}

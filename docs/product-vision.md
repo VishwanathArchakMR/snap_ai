@@ -22,3 +22,6 @@ The private overview aggregates account data without recording additional user b
 5. **Enterprise and global expansion**: TLS, encrypted storage and key management, normalized data models, access roles, backup/restore drills, security and accessibility review, deployment and load testing, iOS and localization. Demand determines scaling.
 
 This is a private pilot. No public deployment, subscriptions, medical advice engine, public social network, enterprise security certification or global capacity is claimed. Do not expose it publicly. The design favors complete end-to-end user workflows and CI coverage over speculative empty scaffolds.
+
+## Knowledge milestone
+Private text library, exact lexical retrieval and reviewed excerpt synthesis connect learning and everyday information to the unified Home and Vision. PDF/DOCX ingestion, semantic retrieval and independent accuracy evaluation are future work.

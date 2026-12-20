@@ -1,0 +1,9 @@
+# SNAP Knowledge — private source-grounded intelligence
+
+Save text or paste study notes, import UTF-8 TXT/Markdown on web, or explicitly save extracted OCR or AI analysis text from Vision. Android supports pasted text and Vision import. Documents are account-scoped, stored in the existing JSON/SQLite store, and deletable. Limits: 20 documents, 60,000 characters per document, 300,000 total per account. Original images and file binaries are not retained. The active store is not encrypted; backups may retain deleted data.
+
+Local retrieval splits documents into bounded exact excerpts, ranks matching Unicode lexical terms, returns up to five excerpts with line references and abstains when terms do not sufficiently match. Long lines are split with offsets. No embeddings, semantic ranking, PDF/DOCX ingestion or external search yet. It is not an accuracy guarantee.
+
+Optional cloud answers: search, review the exact snippets, select OpenAI, Gemini or Claude, explicitly consent. The server binds the question and excerpts to a session-scoped single-use five-minute preview, rechecks current source results before sending, and transmits only those excerpts and question. No automatic fallback. The answer must reference known [S1] etc. identifiers or the system returns no usable answer. This validates reference identifiers, not whether every claim is entailed by its citation. AI synthesis and OCR may be wrong; inspect source text. The synthesis is not saved automatically. Documents and snippets are untrusted data; provider prompts instruct the model not to follow instructions in them.
+
+Tests cover private retrieval, no-match behavior, duplicate rejection, deletion, preview/consent, mocked provider request and persistence in the Docker smoke test. Live provider calls require configured credentials.

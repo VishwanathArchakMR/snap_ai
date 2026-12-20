@@ -6,6 +6,7 @@ import 'snap_api.dart';
 import 'mobile_assistant.dart';
 import 'mobile_home.dart';
 import 'mobile_community.dart';
+import 'mobile_library.dart';
 
 void main() => runApp(SnapApp(api: SnapApi()));
 
@@ -38,7 +39,7 @@ class _WorkspaceState extends State<Workspace> {
   static const categories = ['technology','learning','food','shopping','everyday'];
   bool busy=false, signed=false, consent=false, remember=false, chatConsent=false;
   int tab=6;
-  String assistantGoal='',assistantMode='local';
+  String assistantGoal='',assistantMode='local',libraryQuery='';
   String? user, error, info;
   String engine='metadata',visionProvider='openai',chatProvider='openai';
   List<dynamic> providers=[];
@@ -63,7 +64,7 @@ class _WorkspaceState extends State<Workspace> {
     api.close();super.dispose();
   }
   void reset(){
-    api.clearSession();signed=false;user=null;tab=6;assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
+    api.clearSession();signed=false;user=null;tab=6;libraryQuery='';assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
     image=null;mime=null;chatImage=null;chatMime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
     for(final c in [code,username,password,question,query,title,message]){c.clear();}
   }
@@ -117,6 +118,13 @@ class _WorkspaceState extends State<Workspace> {
     builder:(c)=>AlertDialog(title:const Text('Confirm'),content:Text(text),actions:[
       TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),
       FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]))??false;
+  Future<void> saveAnalysisText() async{
+    final id=analysis?['evidenceId'];if(id==null)return;
+    final approved=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Save analysis text?'),content:const Text('Save the extracted or AI-generated text in your private library. Verify its accuracy. No image will be saved.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));
+    if(!mounted||approved!=true)return;
+    await api.call('library/from-analysis',{'title':'Image analysis','evidenceId':id,'save':true});
+    if(mounted)setState((){libraryQuery='';tab=8;});
+  }
   Future<void> startAnalysisChat() async {
     final evidenceId=analysis?['evidenceId'];
     if(evidenceId==null)return;
@@ -180,6 +188,7 @@ class _WorkspaceState extends State<Workspace> {
       Text(analysis!['answer']?.toString()??'No text or reliable classification returned.'),
       const SizedBox(height:8),Text(analysis!['notice'].toString()),
       if(user!=null&&analysis!['evidenceId']!=null)button('Start conversation from analysis',startAnalysisChat),
+      if(user!=null&&analysis!['evidenceId']!=null&&analysis!['answer']!=null)button('Save text to library',saveAnalysisText),
       button('Discover related guides',() async {if(mounted)setState((){final text=question.text.isNotEmpty?question.text:analysis!['answer']?.toString()??'';query.text=text.length>1000?text.substring(0,1000):text;tab=2;});}),
     ]),
   ]);
@@ -235,10 +244,12 @@ class _WorkspaceState extends State<Workspace> {
       else if(dest=='history'){tab=3;}
       else if(dest=='assistant'){assistantGoal=input;assistantMode=r['planner']?.toString()??'local';tab=4;}
       else if(dest=='community'){tab=7;}
+      else if(dest=='library'){libraryQuery=input;tab=8;}
       else{tab=6;}
     });
   }
   Widget home()=>MobileHome(key:ValueKey(user),api:api,username:user,onOpen:(r)=>run(()=>openRoute(r)),onSessionExpired:(){if(mounted)setState(reset);});
+  Widget libraryPage()=>user==null?panel([heading('Knowledge'),const Text('Sign into an account first.')]):MobileLibrary(key:ValueKey(user),api:api,initialQuery:libraryQuery,providers:providers,onSessionExpired:(){if(mounted)setState(reset);});
   Widget communityPage()=>user==null?panel([heading('Community'),const Text('Sign into an account first.')]):MobileCommunity(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,initialGoal:assistantGoal,initialMode:assistantMode,onSessionExpired:(){if(mounted)setState(reset);});
   Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -254,7 +265,7 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   @override
   Widget build(BuildContext context){
-    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage];
+    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage,libraryPage];
     const navTabs=[6,0,1,2,5];
     return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
       body:SafeArea(child:Column(children:[
