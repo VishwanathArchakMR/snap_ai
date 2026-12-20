@@ -12,6 +12,7 @@ import {recommend,validatePreferences,getGuide} from './src/recommendations.mjs'
 import {telemetry} from './src/telemetry.mjs';
 import {capabilities,routeIntent} from './src/hub.mjs';
 import {ProviderError,providerCapabilities,selectProvider,providerConsent,generate} from './src/providers.mjs';
+import {extractDocument,ExtractionError} from './src/document-extract.mjs';
 import {proposePlan} from './src/llm-planner.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
@@ -78,12 +79,32 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         const action=path.slice('/api/v1/library/'.length);
         if(req.method==='GET'&&action==='list')return json(200,{documents:accounts.library.list(user.id)});
         if(req.method==='GET'&&action==='export')return json(200,accounts.library.exportAll(user.id));
-        if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer','update'].includes(action))return json(404,{error:'Not found.'});
-        const body=await readJson(req,action==='add'?400000:8192);
+        if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer','update','extract','save-extraction'].includes(action))return json(404,{error:'Not found.'});
+        const body=await readJson(req,action==='extract'?2800000:action==='add'?400000:8192);
         if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
         const current=now(),times=(session.value.libraryWrites||[]).filter(t=>t>current-60000);
         if(times.length>=30)return json(429,{error:'Library request limit reached.'});
         times.push(current);session.value.libraryWrites=times;
+        if(action==='extract'){
+          if(body.localProcess!==true)return json(400,{error:'Approve local document processing first.'});
+          if(busy)return json(429,{error:'An analysis is already running.'});
+          if(!access.charge())return json(429,{error:'Hourly analysis limit reached.'});
+          session.value.extraction=null;busy=true;
+          try{
+            const result=await extractDocument(body.file,body.format,{env});
+            if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+            const id=randomBytes(16).toString('hex');
+            session.value.extraction={id,expires:now()+5*60000,text:result.text,format:body.format};
+            return json(200,{...result,extractionId:id});
+          }finally{busy=false;}
+        }
+        if(action==='save-extraction'){
+          const extracted=session.value.extraction;
+          if(body.save!==true)return json(400,{error:'Approve saving extracted text first.'});
+          if(!extracted||body.extractionId!==extracted.id||extracted.expires<=current)return json(409,{error:'Extraction preview expired. Import again.'});
+          const saved=accounts.library.add(user.id,{title:body.title,text:extracted.text},extracted.format);
+          session.value.extraction=null;return json(201,saved);
+        }
         if(action==='add'){if(body.save!==true)return json(400,{error:'Explicit document saving consent required.'});return json(201,accounts.library.add(user.id,body));}
         if(action==='from-analysis'){
           const e=session.value.latestAnalysis;
@@ -295,7 +316,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(body.remember===true&&access.session(req.headers.cookie))access.remember(session.value,result,body.question||'');
         return json(200,result);
       }finally{busy=false;}
-    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
+    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;
   server.on('close',()=>accounts.close());
