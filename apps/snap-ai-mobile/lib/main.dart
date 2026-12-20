@@ -7,6 +7,7 @@ import 'mobile_assistant.dart';
 import 'mobile_home.dart';
 import 'mobile_community.dart';
 import 'mobile_library.dart';
+import 'mobile_learning.dart';
 
 void main() => runApp(SnapApp(api: SnapApi()));
 
@@ -245,10 +246,12 @@ class _WorkspaceState extends State<Workspace> {
       else if(dest=='assistant'){assistantGoal=input;assistantMode=r['planner']?.toString()??'local';tab=4;}
       else if(dest=='community'){tab=7;}
       else if(dest=='library'){libraryQuery=input;tab=8;}
+      else if(dest=='learning'){tab=9;}
       else{tab=6;}
     });
   }
   Widget home()=>MobileHome(key:ValueKey(user),api:api,username:user,onOpen:(r)=>run(()=>openRoute(r)),onSessionExpired:(){if(mounted)setState(reset);});
+  Widget learningPage()=>user==null?panel([heading('Learning'),const Text('Sign into an account first.')]):MobileLearning(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget libraryPage()=>user==null?panel([heading('Knowledge'),const Text('Sign into an account first.')]):MobileLibrary(key:ValueKey(user),api:api,initialQuery:libraryQuery,providers:providers,onSessionExpired:(){if(mounted)setState(reset);});
   Widget communityPage()=>user==null?panel([heading('Community'),const Text('Sign into an account first.')]):MobileCommunity(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,initialGoal:assistantGoal,initialMode:assistantMode,onSessionExpired:(){if(mounted)setState(reset);});
@@ -265,7 +268,7 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   @override
   Widget build(BuildContext context){
-    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage,libraryPage];
+    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage,libraryPage,learningPage];
     const navTabs=[6,0,1,2,5];
     return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
       body:SafeArea(child:Column(children:[
