@@ -3,7 +3,7 @@ import {terms,rank} from './retrieval.mjs';
 export function createLibrary({read,write,fail,now=Date.now}){
  const owner=(s,u)=>s.users.find(x=>x.id===u)||fail(404,'Account not found.');
  const docs=(s,u)=>owner(s,u).documents||[];
- const meta=({id,title,text,createdAt,source})=>({id,title,characters:text.length,createdAt,source});
+ const meta=({id,title,text,createdAt,source,tags=[],updatedAt})=>({id,title,characters:text.length,createdAt,source,tags,...(updatedAt?{updatedAt}:{})});
  const list=u=>docs(read(),u).map(meta);
  function add(u,body,source='text'){
   const {title,text}=body;
@@ -14,6 +14,10 @@ export function createLibrary({read,write,fail,now=Date.now}){
   if(user.documents.some(d=>d.text===normalized))fail(409,'This document text already exists.');
   const d={id:randomBytes(16).toString('hex'),title:title.trim(),text:normalized,source,createdAt:new Date(now()).toISOString()};
   user.documents.unshift(d);write(next);return meta(d);
+ }
+ function update(u,body){
+  get(u,body.id);if(typeof body.title!=='string'||!body.title.trim()||body.title.length>100||!Array.isArray(body.tags)||body.tags.length>8||body.tags.some(t=>typeof t!=='string'||!t.trim()||t.length>30))fail(400,'Title and up to eight short tags required.');
+  const next=structuredClone(read()),d=docs(next,u).find(d=>d.id===body.id);d.title=body.title.trim();d.tags=[...new Set(body.tags.map(t=>t.trim().toLowerCase()))];d.updatedAt=new Date(now()).toISOString();write(next);return meta(d);
  }
  function get(u,id){const d=docs(read(),u).find(d=>d.id===id);if(!d)fail(404,'Document not found.');return {...meta(d),text:d.text};}
  function remove(u,id){get(u,id);const next=structuredClone(read());owner(next,u).documents=docs(next,u).filter(d=>d.id!==id);write(next);return list(u);}
@@ -38,5 +42,5 @@ export function createLibrary({read,write,fail,now=Date.now}){
   const ranked=rank(chunks,query);
   return {query,results:ranked.map((c,i)=>({...c,ref:'S'+(i+1)})),notice:ranked.length?'Local BM25 lexical retrieval; excerpts are exact source text, not generated answers.':'No sufficiently matching source excerpts. Try a more specific question.'};
  }
- return {list,add,get,remove,search};
+ return {list,add,get,remove,search,update};
 }

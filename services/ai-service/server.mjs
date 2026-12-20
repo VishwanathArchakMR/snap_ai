@@ -77,7 +77,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(!user)return json(403,{error:'Sign in to use your private document library.'});
         const action=path.slice('/api/v1/library/'.length);
         if(req.method==='GET'&&action==='list')return json(200,{documents:accounts.library.list(user.id)});
-        if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer'].includes(action))return json(404,{error:'Not found.'});
+        if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer','update'].includes(action))return json(404,{error:'Not found.'});
         const body=await readJson(req,action==='add'?400000:8192);
         if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
         const current=now(),times=(session.value.libraryWrites||[]).filter(t=>t>current-60000);
@@ -90,6 +90,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
           if(!e||e.id!==body.evidenceId||typeof e.evidence.answer!=='string'||!e.evidence.answer.trim())return json(404,{error:'No matching analysis text available.'});
           return json(201,accounts.library.add(user.id,{title:body.title,text:e.evidence.answer},e.evidence.mode==='ocr'?'ocr':'ai-analysis'));
         }
+        if(action==='update'){session.value.libraryPreview=null;return json(200,accounts.library.update(user.id,body));}
         if(action==='get')return json(200,accounts.library.get(user.id,body.id));
         if(action==='delete'){session.value.libraryPreview=null;return json(200,{documents:accounts.library.remove(user.id,body.id)});}
         if(action==='search'){
