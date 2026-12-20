@@ -11,8 +11,15 @@ MAX_CHARS = 60000
 
 def extract_pdf(data):
     # A bounded page range; no password, URL or user-controlled command arguments.
+    # Limit parser address space and CPU on supported POSIX hosts.
+    if sys.platform.startswith('linux'):
+        import resource
+        resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))
+        resource.setrlimit(resource.RLIMIT_CPU, (10, 12))
     result = subprocess.run(["pdftotext", "-f", "1", "-l", "30", "-enc", "UTF-8", "-layout", "-", "-"],
                             input=data, capture_output=True, timeout=12, check=True)
+    if len(result.stdout) > MAX_CHARS * 4:
+        raise ValueError('PDF output limit')
     return result.stdout.decode("utf-8", errors="strict"), "PDF pages 1–30 only; scanned pages require OCR."
 
 def extract_docx(data):
@@ -28,6 +35,8 @@ def extract_docx(data):
         with archive.open(info) as stream:
             xml = stream.read(1024 * 1024 + 1)
         # Only UTF-8 XML, never resolve DTDs/entities, never extract archive paths.
+        if len(xml) > 1024 * 1024:
+            raise ValueError('XML output limit')
         decoded = xml.decode("utf-8-sig")
         if "\x00" in decoded or "<!DOCTYPE" in decoded.upper() or "<!ENTITY" in decoded.upper():
             raise ValueError("unsupported XML")

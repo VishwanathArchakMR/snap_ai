@@ -125,6 +125,10 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 13. Task scheduling, editing, pinned notes, offline arithmetic, summaries and batch completion (CI passed).
 14. Unified product home, local intent routing, personal progress and Android community (all five CI jobs passed).
 15. Multi-provider cloud chat and vision, explicit provider consent and provenance (all five CI jobs passed).
-16. Private knowledge library and source-grounded answers (CI pending).
+16. Private knowledge library and source-grounded answers (all five CI jobs passed).
+17. BM25 retrieval, private document import and organization, source-linked flashcards and spaced reviews (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
+
+### SNAP Learning and document ingestion
+Web supports local PDF/DOCX text extraction and review; Android supports pasted/OCR documents, organization and flashcards. The private Docker backend includes Python and Poppler. Host-local execution requires `SNAP_DOCUMENT_PYTHON` pointing to Python and `pdftotext` on PATH. See [knowledge guide](docs/knowledge.md).

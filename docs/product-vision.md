@@ -25,3 +25,6 @@ This is a private pilot. No public deployment, subscriptions, medical advice eng
 
 ## Knowledge milestone
 Private text library, exact lexical retrieval and reviewed excerpt synthesis connect learning and everyday information to the unified Home and Vision. PDF/DOCX ingestion, semantic retrieval and independent accuracy evaluation are future work.
+
+## Learning milestone
+BM25 search, local text extraction for PDF/DOCX, organization and private source-linked flashcards connect saved knowledge to active recall. Web and Android share persisted review state and progress. Native Android binary file selection, semantic embeddings and independently evaluated learning outcomes remain future work.
