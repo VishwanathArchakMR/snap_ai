@@ -20,6 +20,7 @@ export function createLibrary({read,write,fail,now=Date.now}){
   const next=structuredClone(read()),d=docs(next,u).find(d=>d.id===body.id);d.title=body.title.trim();d.tags=[...new Set(body.tags.map(t=>t.trim().toLowerCase()))];d.updatedAt=new Date(now()).toISOString();write(next);return meta(d);
  }
  function get(u,id){const d=docs(read(),u).find(d=>d.id===id);if(!d)fail(404,'Document not found.');return {...meta(d),text:d.text};}
+ function exportAll(u){return {version:1,exportedAt:new Date(now()).toISOString(),documents:docs(read(),u).map(d=>({...meta(d),text:d.text}))};}
  function remove(u,id){get(u,id);const next=structuredClone(read());owner(next,u).documents=docs(next,u).filter(d=>d.id!==id);write(next);return list(u);}
  function search(u,query,documentId){
   if(typeof query!=='string'||!query.trim()||query.length>500)fail(400,'Enter a question of 1–500 characters.');
@@ -42,5 +43,5 @@ export function createLibrary({read,write,fail,now=Date.now}){
   const ranked=rank(chunks,query);
   return {query,results:ranked.map((c,i)=>({...c,ref:'S'+(i+1)})),notice:ranked.length?'Local BM25 lexical retrieval; excerpts are exact source text, not generated answers.':'No sufficiently matching source excerpts. Try a more specific question.'};
  }
- return {list,add,get,remove,search,update};
+ return {list,add,get,remove,search,update,exportAll};
 }

@@ -77,6 +77,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(!user)return json(403,{error:'Sign in to use your private document library.'});
         const action=path.slice('/api/v1/library/'.length);
         if(req.method==='GET'&&action==='list')return json(200,{documents:accounts.library.list(user.id)});
+        if(req.method==='GET'&&action==='export')return json(200,accounts.library.exportAll(user.id));
         if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer','update'].includes(action))return json(404,{error:'Not found.'});
         const body=await readJson(req,action==='add'?400000:8192);
         if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});

@@ -3,7 +3,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const backend='http://127.0.0.1:8002';
 const MAX=7*1024*1024;
-const allowed=/^(?:health|api\/v1\/(?:session|login|logout|history(?:\/clear)?|analyze|preferences|recommendations|library\/(?:list|add|from-analysis|get|delete|search|answer|update)|hub\/(?:overview|route)|progress\/(?:goals|create|check-in|delete)|assistant\/(?:workspace|plan|execute|cancel|edit-note|edit-task|schedule-task|pin-note|bulk-complete|complete-task|delete-task|delete-note|clear-receipts)|community\/(?:settings|snapshot|post|like|delete-post|message|delete-message|block|unblock|report|read)|knowledge\/[a-z0-9-]+|account\/(?:login|register|delete)|conversations(?:\/from-analysis|\/[a-f0-9]{32}(?:\/(?:message|delete|rename))?)?))$/;
+const allowed=/^(?:health|api\/v1\/(?:session|login|logout|history(?:\/clear)?|analyze|preferences|recommendations|library\/(?:list|add|from-analysis|get|delete|search|answer|update|export)|hub\/(?:overview|route)|progress\/(?:goals|create|check-in|delete)|assistant\/(?:workspace|plan|execute|cancel|edit-note|edit-task|schedule-task|pin-note|bulk-complete|complete-task|delete-task|delete-note|clear-receipts)|community\/(?:settings|snapshot|post|like|delete-post|message|delete-message|block|unblock|report|read)|knowledge\/[a-z0-9-]+|account\/(?:login|register|delete)|conversations(?:\/from-analysis|\/[a-f0-9]{32}(?:\/(?:message|delete|rename))?)?))$/;
 function error(status:number,message:string){return Response.json({error:message},{status,headers:{'Cache-Control':'no-store'}});}
 async function forward(req:NextRequest,{params}:{params:Promise<{path:string[]}>}){
  const host=req.headers.get('host')||'';
