@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createStore} from '../src/accounts.mjs';
+const password='test-password-123456';
+test('summary counts due and overdue open tasks',()=>{const s=createStore({now:()=>Date.parse('2026-12-20T12:00:00Z')}),u=s.register('alice',password).id,x=s.assistant;const [a,b,c]=x.execute(u,x.plan('Tasks: past; today; done')).results.map(r=>r.evidence);x.change(u,'schedule-task',{id:a.id,priority:'high',dueDate:'2026-12-19'});x.change(u,'schedule-task',{id:b.id,priority:'normal',dueDate:'2026-12-20'});x.change(u,'complete-task',{id:c.id,done:true});assert.deepEqual(x.execute(u,x.plan('Task summary')).results[0].evidence,{total:3,completed:1,open:2,overdue:1,dueToday:1,highPriority:1,asOfUTC:'2026-12-20'});});

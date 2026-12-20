@@ -19,7 +19,8 @@ export function createAssistant({read,write,fail,now=Date.now}){
   const search=/^(?:search workspace|find notes|find tasks)\s*:\s*([\s\S]+)$/i.exec(goal);
   const math=/^(?:calculate|calculator)\s*:\s*([\s\S]+)$/i.exec(goal);
   const count=/^(?:count words|word count)\s*:\s*([\s\S]+)$/i.exec(goal);
-  if(note)steps=[{tool:'save_note',text:clean(note[1],900,'Note')}];
+  if(/^task summary$/i.test(goal))steps=[{tool:'task_summary',text:'all'}];
+  else if(note)steps=[{tool:'save_note',text:clean(note[1],900,'Note')}];
   else if(task){const items=task[1].split(/\r?\n|;/).map(x=>x.trim()).filter(Boolean);if(items.length<1||items.length>8)fail(400,'Provide 1–8 tasks separated by semicolons or newlines.');steps=items.map(x=>({tool:'create_task',text:clean(x,200,'Task')}));}
   else if(guide)steps=[{tool:'search_guides',text:clean(guide[1],900,'Query')}];
   else if(search)steps=[{tool:'search_workspace',text:clean(search[1],200,'Query')}];
@@ -42,6 +43,7 @@ export function createAssistant({read,write,fail,now=Date.now}){
     if(step.tool==='create_task'){const entry={id:id(),text:step.text,done:false,createdAt:stamp()};d.tasks.push(entry);return {tool:step.tool,status:'completed',evidence:entry};}
     if(step.tool==='search_guides'){const found=recommend(step.text,user(read(),u).preferences||{categories:[]});return {tool:step.tool,status:found.results.length?'completed':'no_match',evidence:{results:found.results.map(x=>({id:x.id,title:x.title,evidence:x.evidence,actions:x.actions,source:x.source})),notice:found.notice}};}
     if(step.tool==='search_workspace'){const terms=step.text.toLowerCase().split(/\s+/u);const match=x=>terms.every(t=>x.text.toLowerCase().includes(t));const notes=d.notes.filter(match).slice(0,10),tasks=d.tasks.filter(match).slice(0,10);return {tool:step.tool,status:notes.length||tasks.length?'completed':'no_match',evidence:{notes,tasks}};}
+    if(step.tool==='task_summary'){const today=stamp().slice(0,10),open=d.tasks.filter(t=>!t.done);return {tool:step.tool,status:'completed',evidence:{total:d.tasks.length,completed:d.tasks.length-open.length,open:open.length,overdue:open.filter(t=>t.dueDate&&t.dueDate<today).length,dueToday:open.filter(t=>t.dueDate===today).length,highPriority:open.filter(t=>t.priority==='high').length,asOfUTC:today}};}
     if(step.tool==='calculate'){try{return {tool:step.tool,status:'completed',evidence:{expression:step.text,result:calculate(step.text)}};}catch(e){return {tool:step.tool,status:'failed',evidence:{reason:e.message}};}}
     if(step.tool==='count_words'){return {tool:step.tool,status:'completed',evidence:{words:step.text.trim().split(/\s+/u).length,characters:[...step.text].length}};}
     fail(400,'Unknown tool.');
