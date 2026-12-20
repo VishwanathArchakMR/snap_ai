@@ -45,7 +45,7 @@ export async function generate({provider='openai',task='chat',instructions,messa
  try{response=await fetchImpl(url,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(30000),body:JSON.stringify(body)});if(!response.ok)throw Error('provider status');result=await response.json();}catch{throw new ProviderError(502,'Selected AI provider unavailable. No fallback attempted.');}
  let blocks;
  if(provider==='openai')blocks=(Array.isArray(result?.output)?result.output:[]).flatMap(x=>x?.type==='message'&&Array.isArray(x.content)?x.content:[]).filter(x=>x?.type==='output_text');
- else if(provider==='gemini')blocks=(result?.candidates?.[0]?.content?.parts||[]).filter(x=>x?.thought!==true);
+ else if(provider==='gemini')blocks=(Array.isArray(result?.candidates?.[0]?.content?.parts)?result.candidates[0].content.parts:[]).filter(x=>x?.thought!==true);
  else blocks=(Array.isArray(result?.content)?result.content:[]).filter(x=>x?.type==='text');
  const text=blocks.map(x=>x?.text).filter(x=>typeof x==='string').join('\n').trim();
  if(!text)throw new ProviderError(502,'Selected AI provider returned no text.');

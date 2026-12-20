@@ -44,7 +44,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     if(req.headers.origin&&req.headers.origin!=='http://'+host)return json(403,{error:'Cross-origin request rejected.'});
     if(req.headers['sec-fetch-site']==='cross-site')return json(403,{error:'Cross-site request rejected.'});
     const path=req.url?.split('?')[0];
-    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL),localEngines:localCapabilities(env),providers:providerCapabilities(env)});
+    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env)});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
     if(req.method==='GET'&&path==='/metrics')return json(200,metrics.snapshot());
     if(req.method==='GET'&&assets.has(path)){
@@ -245,7 +245,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         const result=await analyze(body,{env,fetchImpl});
         if(access.session(req.headers.cookie)){
           result.evidenceId=randomBytes(16).toString('hex');
-          session.value.latestAnalysis={id:result.evidenceId,evidence:{mode:result.mode,metadata:result.metadata,answer:result.answer?.slice(0,8000)??null,notice:result.notice,question:typeof body.question==='string'?body.question.slice(0,500):'',at:new Date(now()).toISOString()}};
+          session.value.latestAnalysis={id:result.evidenceId,evidence:{mode:result.mode,metadata:result.metadata,answer:result.answer?.slice(0,8000)??null,notice:result.notice,...(result.provider?{provider:result.provider,model:result.model}:{}),question:typeof body.question==='string'?body.question.slice(0,500):'',at:new Date(now()).toISOString()}};
         }
         if(body.remember===true&&access.session(req.headers.cookie))access.remember(session.value,result,body.question||'');
         return json(200,result);

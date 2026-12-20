@@ -40,7 +40,9 @@ class _WorkspaceState extends State<Workspace> {
   int tab=6;
   String assistantGoal='',assistantMode='local';
   String? user, error, info;
-  String engine='metadata';
+  String engine='metadata',visionProvider='openai',chatProvider='openai';
+  List<dynamic> providers=[];
+  static const providerNames={'openai':'OpenAI','gemini':'Gemini (Google)','claude':'Claude (Anthropic)'};
   String health='Checking backend';
   Uint8List? image,chatImage;
   String? mime,chatMime;
@@ -52,7 +54,7 @@ class _WorkspaceState extends State<Workspace> {
   Future<void> checkHealth() async {
     try {
       final d=await api.request('health');
-      if(mounted)setState(()=>health=d['visionConfigured']==true?'Vision configured':'Local metadata mode');
+      if(mounted)setState((){providers=d['providers'] as List? ?? [];health=providers.any((p)=>p['chat']==true||p['vision']==true)?'AI providers configured':'Local mode';});
     } catch (_) {if(mounted)setState(()=>health='Backend offline');}
   }
   @override
@@ -61,7 +63,7 @@ class _WorkspaceState extends State<Workspace> {
     api.close();super.dispose();
   }
   void reset(){
-    api.clearSession();signed=false;user=null;tab=6;assistantGoal='';assistantMode='local';engine='metadata';consent=false;remember=false;chatConsent=false;
+    api.clearSession();signed=false;user=null;tab=6;assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
     image=null;mime=null;chatImage=null;chatMime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
     for(final c in [code,username,password,question,query,title,message]){c.clear();}
   }
@@ -106,7 +108,7 @@ class _WorkspaceState extends State<Workspace> {
     if(image==null)throw const ApiException(400,'Select an image first.');
     try{
       final d=await api.call('analyze',{'image':'data:$mime;base64,${base64Encode(image!)}',
-        'question':question.text,'engine':engine,'consent':engine=='cloud'&&consent,'remember':remember});
+        'question':question.text,'engine':engine,'provider':visionProvider,'consentProvider':visionProvider,'consent':engine=='cloud'&&consent,'remember':remember});
       if(mounted)setState(()=>analysis=d);
       await refresh();
     }finally{if(mounted)setState(()=>consent=false);}
@@ -155,6 +157,10 @@ class _WorkspaceState extends State<Workspace> {
     panel([heading('Sign in to saved conversations'),field(username,'Username',max:32),field(password,'Password',secret:true,max:128),
       button('Sign in',()=>signIn(true))]),button('Check connection',checkHealth),
   ]);
+  Widget providerPicker(String selected,bool vision,ValueChanged<String> change)=>DropdownButtonFormField<String>(
+    initialValue:selected,isExpanded:true,decoration:const InputDecoration(labelText:'AI provider'),
+    items:providerNames.entries.map((e)=>DropdownMenuItem(value:e.key,child:Text(e.value+(providers.any((p)=>p['id']==e.key&&p[vision?'vision':'chat']==true)?' · configured':' · not configured'),overflow:TextOverflow.ellipsis))).toList(),
+    onChanged:busy?null:(v)=>setState(()=>change(v??'openai')));
   Widget vision()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     heading('Vision workspace'),panel([
       button('Take a photo',()=>selectImage(ImageSource.camera)),
@@ -164,12 +170,12 @@ class _WorkspaceState extends State<Workspace> {
       field(question,'Ask about this image',max:500,lines:3),
       DropdownButtonFormField<String>(initialValue:engine,decoration:const InputDecoration(labelText:'Processing engine'),items:const [DropdownMenuItem(value:'metadata',child:Text('Metadata only')),DropdownMenuItem(value:'ocr',child:Text('Local English OCR')),DropdownMenuItem(value:'classification',child:Text('Local MobileNetV2')),DropdownMenuItem(value:'cloud',child:Text('Cloud vision'))],onChanged:busy?null:(v)=>setState((){engine=v??'metadata';consent=false;analysis=null;})),
       const Text('Local engines require setup on the backend computer. No automatic cloud fallback.'),
-      if(engine=='cloud')toggle('Send image to configured AI provider (charges may apply)',consent,(v)=>consent=v),
+      if(engine=='cloud')...[providerPicker(visionProvider,true,(v){visionProvider=v;consent=false;analysis=null;}),toggle('Send image and question to '+providerNames[visionProvider]!+' (provider terms and charges apply)',consent,(v)=>consent=v)],
       toggle('Remember result in this session only',remember,(v)=>remember=v),
       button('Analyze image',analyze),
     ]),
     if(analysis!=null)panel([
-      heading('Evidence and interpretation'),Text('Mode: ${analysis!['mode']}'),
+      heading('Evidence and interpretation'),Text('Mode: ${analysis!['mode']}'),if(analysis!['provider']!=null)Text('Provider: '+(providerNames[analysis!['provider']]??analysis!['provider'].toString())),
       Text('Dimensions: ${analysis!['metadata']['width']} × ${analysis!['metadata']['height']}'),
       Text(analysis!['answer']?.toString()??'No text or reliable classification returned.'),
       const SizedBox(height:8),Text(analysis!['notice'].toString()),
@@ -187,14 +193,15 @@ class _WorkspaceState extends State<Workspace> {
       if(chat!=null)panel([heading(chat!['title'].toString()),
         if(chat!['evidence']!=null)...[const Text('Attached image analysis',style:TextStyle(fontWeight:FontWeight.bold)),Text(chat!['evidence']['mode'].toString()),SelectableText(chat!['evidence']['answer']?.toString()??'No interpretation available.'),Text(chat!['evidence']['notice'].toString()),const Text('The original image is not retained. Text evidence is sent to the provider only with chat consent.'),const Divider()],
         ...(chat!['messages'] as List).map((m)=>Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(m['role']=='user'?'You':'Snap AI',style:const TextStyle(fontWeight:FontWeight.bold)),SelectableText(m['text'].toString())]))),
+          Text(m['role']=='user'?'You':'Snap AI'+(m['provider']!=null?' · '+(providerNames[m['provider']]??m['provider'].toString()):''),style:const TextStyle(fontWeight:FontWeight.bold)),SelectableText(m['text'].toString())]))),
         field(message,'Message',max:2000,lines:3),
         const Text('Optional image attachment, current turn only'),
         button('Attach from camera',()=>selectImage(ImageSource.camera,forChat:true)),
         button('Attach from gallery',()=>selectImage(ImageSource.gallery,forChat:true)),
         if(chatImage!=null)...[Image.memory(chatImage!,height:140,fit:BoxFit.contain,cacheWidth:600,errorBuilder:(context,error,stack)=>const Text('Preview unavailable.')),button('Remove attachment',() async {if(mounted)setState((){chatImage=null;chatMime=null;chatConsent=false;});})],
-        toggle('Send message, selected image, attached evidence and recent context to AI provider; save text reply locally. Image bytes are not retained by Snap AI.',chatConsent,(v)=>chatConsent=v),
-        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'consent':chatConsent,if(chatImage!=null)'image':'data:$chatMime;base64,${base64Encode(chatImage!)}'});if(mounted)setState((){chat=d;message.clear();chatImage=null;chatMime=null;});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
+        providerPicker(chatProvider,chatImage!=null,(v){chatProvider=v;chatConsent=false;}),
+        toggle('Send message, selected image, attached evidence and recent context (including other providers’ replies) to '+providerNames[chatProvider]!+'. Provider terms and charges apply.',chatConsent,(v)=>chatConsent=v),
+        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'provider':chatProvider,'consentProvider':chatProvider,'consent':chatConsent,if(chatImage!=null)'image':'data:$chatMime;base64,${base64Encode(chatImage!)}'});if(mounted)setState((){chat=d;message.clear();chatImage=null;chatMime=null;});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
         button('Delete conversation',() async {if(!await confirm('Delete this saved conversation?'))return;await api.call("conversations/${chat!['id']}/delete",{});if(mounted)setState((){chat=null;chatImage=null;chatMime=null;chatConsent=false;});await refresh();}),
       ]),
     ]);

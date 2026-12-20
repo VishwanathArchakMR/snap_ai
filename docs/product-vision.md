@@ -15,7 +15,7 @@ A single Home is the default in both Next.js and Android. Express an intent or u
 The private overview aggregates account data without recording additional user behavior. Server logs contain fixed route groups and request metrics, not goal text. All progress writes are scoped to the authenticated account and persisted via the existing JSON/SQLite store. No external AI request is made for goal tracking or routing.
 
 ## Next milestones, in product order
-1. **Core intelligence**: explicit multi-provider adapters and selection, unified result contracts, model availability, consent by provider, document understanding, grounded retrieval and evaluations. Existing provider integration remains OpenAI only; no automatic external fallback.
+1. **Core intelligence**: explicit multi-provider adapters and selection, unified result contracts, model availability, consent by provider, document understanding, grounded retrieval and evaluations. OpenAI, Gemini and Claude chat/vision adapters are implemented; planner remains OpenAI only. No automatic external fallback. Live provider calls require credentials.
 2. **Personal ecosystem**: better profile preferences and learning flows, goal insights, evidence-based optional nutrition information with proper validation and safety review. No diagnosis or image-derived precise nutrition.
 3. **Social ecosystem**: interest groups, opt-in challenges, achievements, moderation tools and consent-controlled sharing, before any public rollout.
 4. **Business and automation**: usage accounting, private operator dashboard, subscription workflow, notifications and n8n asynchronous orchestration only when useful.
