@@ -5,6 +5,7 @@ import EdgeLab from './edge-lab';
 import Assistant from './assistant';
 import ProductHome,{type Route} from './product-home';
 import Library from './library';
+import Learning from './learning';
 type User={id:string;username:string};
 type Meta={mime:string;bytes:number;width:number;height:number};
 type Analysis={provider?:string;model?:string;evidenceId?:string;mode:string;metadata:Meta;answer:string|null;notice:string};
@@ -17,7 +18,7 @@ type ChatItem={id:string;title:string;turns:number};
 type Guide={id:string;title:string;category:string;evidence:string;actions:string[];matchedTerms:string[];source:{version:string;entryId:string}};
 type Discovery={results:Guide[];notice:string};
 const categories=['technology','learning','food','shopping','everyday'];
-const tabs=['Home','Vision','Conversations','Discover','Library','History','Assistant','Community','Settings'] as const;
+const tabs=['Home','Vision','Conversations','Discover','Library','Learning','History','Assistant','Community','Settings'] as const;
 type Tab=typeof tabs[number];
 class ApiError extends Error{constructor(public status:number,message:string){super(message);}}
 async function api<T>(path:string,body?:object):Promise<T>{
@@ -52,6 +53,7 @@ export default function Workspace(){
   else if(r.destination==='discover'){setQuery(r.input);setDiscovery(null);setTab('Discover');}
   else if(r.destination==='assistant'){setAssistantGoal(r.input);setAssistantMode(r.planner||'local');setTab('Assistant');}
   else if(r.destination==='chat'){if(r.provider)setChatProvider(r.provider);setChatConsent(false);if(r.input){const c=await call<Chat>('conversations',{title:r.input.slice(0,100)});setChat(c);setMessage(r.input);setChatFile(null);setChatConsent(false);await refresh(user);}setTab('Conversations');}
+  else if(r.destination==='learning')setTab('Learning');
   else if(r.destination==='library'){setLibraryQuery(r.input);setTab('Library');}
   else if(r.destination==='community')setTab('Community');
   else setTab('Home');
@@ -66,6 +68,7 @@ export default function Workspace(){
  {tab==='Discover'&&<><form className="panel" onSubmit={submit(async()=>setDiscovery(await call<Discovery>('recommendations',{query})))}><h2>Find practical next steps</h2><p className="muted">12 local editorial guides, no live search or external AI request.</p><label>Search query<textarea value={query} onChange={e=>setQuery(e.target.value)} required maxLength={1000}/></label><button disabled={busy}>Find guides</button></form>{discovery&&<><p className="muted">{discovery.notice}</p>{discovery.results.map(g=><article className="panel guide" key={g.id}><div className="eyebrow">{g.category} / {g.matchedTerms.join(', ')}</div><h2>{g.title}</h2><p>{g.evidence}</p><ol>{g.actions.map(a=><li key={a}>{a}</li>)}</ol><a href={'/bridge/api/v1/knowledge/'+g.source.entryId} target="_blank" rel="noreferrer">Local source · {g.source.version}</a></article>)}</>}</>}
  {tab==='History'&&<article className="panel"><div className="row"><h2>Session results</h2><button className="secondary" disabled={busy} onClick={()=>run(async()=>{await call('history/clear',{});setHistory([]);})}>Clear history</button></div>{!history.length&&<p className="muted">No remembered results.</p>}{history.map(h=><div className="guide" key={h.id}><b>{h.question||'Image analysis'}</b><small>{new Date(h.at).toLocaleString()} · {h.mode}</small><p className="answer">{h.answer||h.notice}</p></div>)}</article>}
  {tab==='Community'&&(user?<Community key={user.id} userId={user.id}/>:<article className="panel">Create a local account in Settings to join the community.</article>)}
+ {tab==='Learning'&&(user?<Learning key={user.id}/>:<article className="panel">Sign in to use private flashcards.</article>)}
  {tab==='Library'&&(user?<Library key={user.id} initialQuery={libraryQuery} providers={providers}/>:<article className="panel">Sign into a local account to use your private library.</article>)}
  {tab==='Assistant'&&(user?<Assistant key={user.id} initialGoal={assistantGoal} initialMode={assistantMode}/>:<article className="panel">Create a local account in Settings to use the task assistant.</article>)}
  {tab==='Settings'&&<div className="grid"><article className="panel"><h2>{user?'Preferences':'Create a local account'}</h2>{user?<form onSubmit={submit(async()=>{await call('preferences',{categories:prefs});setStatus('Preferences saved.');})}><p className="muted">Interests only break ties among relevant guides.</p>{categories.map(c=><label key={c} className="check"><input type="checkbox" checked={prefs.includes(c)} onChange={e=>setPrefs(p=>e.target.checked?[...p,c]:p.filter(x=>x!==c))}/>{c}</label>)}<button disabled={busy}>Save preferences</button></form>:<form onSubmit={submit(async()=>{try{await call('account/register',{username,password});setUsername('');setStatus('Account created. Sign out, then sign in.');}finally{setPassword('');}})}><label>Username<input required value={username} onChange={e=>setUsername(e.target.value)} maxLength={32}/></label><label>Password (12+ characters)<input type="password" required minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)}/></label><button disabled={busy}>Create account</button></form>}</article><article className="panel"><h2>Data and privacy</h2><p>Images are not saved. Remembered analysis is session-only. Saved conversations and preferences are stored locally, unencrypted at rest. Provider requests require consent.</p>{user&&<form onSubmit={submit(async()=>{if(!confirm('Delete your account and all saved conversations?'))return;try{await call('account/delete',{password});reset();setStatus('Account deleted.');}finally{setPassword('');}})}><label>Confirm password<input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="danger" disabled={busy}>Delete account</button></form>}</article></div>}
