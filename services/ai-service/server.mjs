@@ -11,6 +11,7 @@ import {reply} from './src/chat.mjs';
 import {recommend,validatePreferences,getGuide} from './src/recommendations.mjs';
 import {telemetry} from './src/telemetry.mjs';
 import {capabilities,routeIntent} from './src/hub.mjs';
+import {ProviderError,providerCapabilities,selectProvider} from './src/providers.mjs';
 import {proposePlan} from './src/llm-planner.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
@@ -43,7 +44,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     if(req.headers.origin&&req.headers.origin!=='http://'+host)return json(403,{error:'Cross-origin request rejected.'});
     if(req.headers['sec-fetch-site']==='cross-site')return json(403,{error:'Cross-site request rejected.'});
     const path=req.url?.split('?')[0];
-    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL),localEngines:localCapabilities(env)});
+    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL),localEngines:localCapabilities(env),providers:providerCapabilities(env)});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
     if(req.method==='GET'&&path==='/metrics')return json(200,metrics.snapshot());
     if(req.method==='GET'&&assets.has(path)){
@@ -219,9 +220,9 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
             if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
             if(!access.charge())return json(429,{error:'Hourly analysis limit reached.'});
-            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence,image:body.image},{env,fetchImpl});
+            const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence,image:body.image,provider:body.provider,consentProvider:body.consentProvider},{env,fetchImpl});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
-            return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer));
+            return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer,selectProvider(body.provider)));
           }finally{busy=false;}
         }
         return json(404,{error:'Not found.'});
@@ -249,7 +250,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(body.remember===true&&access.session(req.headers.cookie))access.remember(session.value,result,body.question||'');
         return json(200,result);
       }finally{busy=false;}
-    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
+    }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;
   server.on('close',()=>accounts.close());

@@ -64,11 +64,11 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
   }
   function list(user){return userFor(user).conversations.map(({id,title,updatedAt,messages})=>({id,title,updatedAt,turns:messages.length/2})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));}
   function get(user,cid){return structuredClone(conversationFor(state,user,cid));}
-  function append(user,cid,message,answer){
+  function append(user,cid,message,answer,provider){
     const c=conversationFor(state,user,cid);
     if(c.messages.length>=40)fail(409,'Conversation is full. Start a new one.');
     const next=structuredClone(state),target=conversationFor(next,user,cid);
-    target.messages.push({role:'user',text:message},{role:'assistant',text:answer});
+    target.messages.push({role:'user',text:message},{role:'assistant',text:answer,...(provider?{provider}:{})});
     target.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(target);
   }
   function renameConversation(user,cid,title){conversationFor(state,user,cid);if(typeof title!=='string'||!title.trim()||title.length>100)fail(400,'Title must be 1–100 characters.');const next=structuredClone(state),c=conversationFor(next,user,cid);c.title=title.trim();c.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(c);}

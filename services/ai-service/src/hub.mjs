@@ -1,7 +1,8 @@
 import {localCapabilities} from './analysis/local-vision.mjs';
+import {providerCapabilities} from './providers.mjs';
 export function capabilities(env){
- const local=localCapabilities(env);
- return {ocr:local.ocr,classification:local.classification,cloudVision:!!(env.OPENAI_API_KEY&&env.SNAP_VISION_MODEL),chat:!!(env.OPENAI_API_KEY&&(env.SNAP_CHAT_MODEL||env.SNAP_VISION_MODEL)),planner:!!(env.OPENAI_API_KEY&&(env.SNAP_PLANNER_MODEL||env.SNAP_CHAT_MODEL||env.SNAP_VISION_MODEL))};
+ const local=localCapabilities(env),providers=providerCapabilities(env);
+ return {ocr:local.ocr,classification:local.classification,cloudVision:providers.some(p=>p.vision),chat:providers.some(p=>p.chat),planner:!!(env.OPENAI_API_KEY&&(env.SNAP_PLANNER_MODEL||env.SNAP_CHAT_MODEL||env.SNAP_VISION_MODEL))};
 }
 export function routeIntent(body,env,fail){
  if(typeof body.goal!=='string'||!body.goal.trim()||body.goal.length>500)fail(400,'Enter a request of 1–500 characters.');
