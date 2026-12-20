@@ -23,6 +23,8 @@ try{
  assert.equal((await post('community/settings',{enabled:true,name:'Integration',bio:''},account)).status,200);
  assert.equal((await post('community/post',{text:'Hello community'},account)).status,200);
  assert.equal((await (await fetch(api+'community/snapshot',{headers:{cookie:account}})).json()).posts[0].text,'Hello community');
+ const doc=await (await post('library/add',{title:'Study notes',text:'TCP reliable delivery',save:true},account)).json();assert.ok(doc.id);
+ const passages=await (await post('library/search',{query:'TCP reliable'},account)).json();assert.equal(passages.results[0].documentId,doc.id);assert.equal(passages.results[0].text,'TCP reliable delivery');
  const route=await (await post('hub/route',{goal:'Scan a photo'},account)).json();assert.equal(route.destination,'vision');
  const createdGoal=await (await post('progress/create',{title:'Daily reading',category:'learning'},account)).json();
  assert.equal((await post('progress/check-in',{id:createdGoal.goals[0].id,date:createdGoal.today,done:true},account)).status,200);
