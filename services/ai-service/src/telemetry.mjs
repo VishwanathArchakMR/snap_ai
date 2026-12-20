@@ -5,6 +5,9 @@ function routeGroup(path){
  if(path==='/'||path==='/app.js'||path==='/style.css')return 'assets';
  if(/^\/api\/v1\/(?:login|logout|session|account\/)/.test(path))return 'access';
  if(path==='/api/v1/analyze')return 'vision';
+ if(path?.startsWith('/api/v1/hub/'))return 'hub';
+ if(path?.startsWith('/api/v1/progress/'))return 'progress';
+ if(path?.startsWith('/api/v1/assistant/'))return 'assistant';
  if(path?.startsWith('/api/v1/conversations'))return 'conversation';
  if(path?.startsWith('/api/v1/community/'))return 'community';
  if(path==='/api/v1/recommendations'||path?.startsWith('/api/v1/knowledge/'))return 'discovery';

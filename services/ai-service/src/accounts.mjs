@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {community,removeCommunityAccount} from './community.mjs';
 import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
 import {createAssistant} from './assistant.mjs';
+import {createProgress} from './progress.mjs';
 
 export class AccountError extends Error {constructor(status,message){super(message);this.status=status;}}
 const fail=(status,message)=>{throw new AccountError(status,message);};
@@ -77,5 +78,6 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});
   const assistant=createAssistant({read:()=>state,write:commit,fail,now});
-  return {assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  const progress=createProgress({read:()=>state,write:commit,fail,now});
+  return {progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }

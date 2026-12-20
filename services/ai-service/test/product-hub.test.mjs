@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createStore} from '../src/accounts.mjs';
+import {routeIntent} from '../src/hub.mjs';
+import {createServer} from '../server.mjs';
+const password='test-password-123456',fail=(status,message)=>{throw Object.assign(Error(message),{status});};
+test('local routing proposes capabilities without calling providers',()=>{
+ const env={SNAP_LOCAL_PYTHON:'python',OPENAI_API_KEY:'mock',SNAP_VISION_MODEL:'mock'};
+ assert.equal(routeIntent({goal:'Scan receipt and extract text'},env,fail).engine,'ocr');
+ assert.equal(routeIntent({goal:'Describe my photo'},env,fail).requiresCloudConsent,true);
+ assert.equal(routeIntent({goal:'Describe my photo'},{},fail).engine,'metadata');
+ assert.equal(routeIntent({goal:'Tasks: study; practice'},env,fail).planner,'local');
+ assert.equal(routeIntent({goal:'track my fitness progress'},env,fail).destination,'progress');
+ assert.equal(routeIntent({goal:'community feed'},env,fail).destination,'community');
+ assert.equal(routeIntent({goal:'wifi router troubleshooting'},env,fail).destination,'discover');
+ assert.equal(routeIntent({goal:'Explain gravity'},env,fail).destination,'chat');
+ assert.throws(()=>routeIntent({goal:''},env,fail),e=>e.status===400);
+});
+test('private check-ins are idempotent, date-bound, persistent and deletable',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'snap-progress-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ let now=Date.parse('2026-12-20T12:00:00Z');
+ let store=createStore({dir,storage:'sqlite',now:()=>now});
+ const u=store.register('alice',password).id,v=store.register('bob',password).id;
+ const goal=store.progress.change(u,'create',{title:'Read 15 minutes',category:'learning'}).goals[0];
+ assert.throws(()=>store.progress.change(v,'check-in',{id:goal.id,date:'2026-12-20',done:true}),e=>e.status===404);
+ for(let i=0;i<2;i++)store.progress.change(u,'check-in',{id:goal.id,date:'2026-12-20',done:true});
+ assert.equal(store.progress.snapshot(u).goals[0].checkinsLast7,1);
+ now+=86400000;
+ assert.throws(()=>store.progress.change(u,'check-in',{id:goal.id,date:'2026-12-20',done:true}),e=>e.status===409);
+ store.progress.change(u,'check-in',{id:goal.id,date:'2026-12-21',done:true});
+ store.close();store=createStore({dir,storage:'sqlite',now:()=>now});
+ try{assert.equal(store.progress.snapshot(u).goals[0].streak,2);assert.equal(store.progress.snapshot(v).goals.length,0);store.progress.change(u,'delete',{id:goal.id});assert.equal(store.progress.snapshot(u).goals.length,0);}finally{store.close();}
+});
+test('hub exposes guest capabilities and private account overview',async t=>{
+ const code='hub-test-access-123456789',s=createServer({passcode:code,env:{},fetchImpl:()=>{throw Error('No provider calls');}});
+ await new Promise(r=>s.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>s.close(r)));
+ const base='http://127.0.0.1:'+s.address().port+'/api/v1/';
+ const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)});
+ const get=(path,cookie='')=>fetch(base+path,{headers:{cookie}});
+ const cookie=r=>r.headers.get('set-cookie').split(';')[0];
+ assert.equal((await get('hub/overview')).status,401);
+ const guest=cookie(await post('login',{code}));assert.equal((await (await get('hub/overview',guest)).json()).account,false);
+ assert.equal((await post('progress/create',{title:'Read',category:'learning'},guest)).status,403);
+ await post('account/register',{username:'alice',password},guest);
+ const u=cookie(await post('account/login',{username:'alice',password}));
+ const created=await (await post('progress/create',{title:'Read',category:'learning'},u)).json();
+ await post('progress/check-in',{id:created.goals[0].id,date:created.today,done:true},u);
+ const overview=await (await get('hub/overview',u)).json();assert.equal(overview.progress.completedToday,1);assert.equal(overview.day.openTasks,0);
+ const route=await (await post('hub/route',{goal:'What is gravity?'},u)).json();assert.equal(route.destination,'chat');
+});

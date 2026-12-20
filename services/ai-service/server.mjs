@@ -10,6 +10,7 @@ import {createStore,AccountError} from './src/accounts.mjs';
 import {reply} from './src/chat.mjs';
 import {recommend,validatePreferences,getGuide} from './src/recommendations.mjs';
 import {telemetry} from './src/telemetry.mjs';
+import {capabilities,routeIntent} from './src/hub.mjs';
 import {proposePlan} from './src/llm-planner.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
@@ -71,6 +72,30 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
+      if(path==='/api/v1/hub/overview'&&req.method==='GET'){
+        const caps=capabilities(env);
+        if(!user)return json(200,{account:false,capabilities:caps,day:null,progress:null});
+        const workspace=accounts.assistant.snapshot(user.id),progress=accounts.progress.snapshot(user.id);
+        const open=workspace.tasks.filter(t=>!t.done),today=progress.today;
+        return json(200,{account:true,capabilities:caps,day:{openTasks:open.length,dueToday:open.filter(t=>t.dueDate===today).length,overdue:open.filter(t=>t.dueDate&&t.dueDate<today).length,notes:workspace.notes.length,conversations:accounts.list(user.id).length},progress});
+      }
+      if(path==='/api/v1/hub/route'&&req.method==='POST'){
+        const body=await readJson(req,4096);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        return json(200,routeIntent(body,env,(status,message)=>{throw new AccountError(status,message);}));
+      }
+      if(path?.startsWith('/api/v1/progress/')){
+        if(!user)return json(403,{error:'Sign in to save private goals.'});
+        const action=path.slice('/api/v1/progress/'.length);
+        if(req.method==='GET'&&action==='goals')return json(200,accounts.progress.snapshot(user.id));
+        if(req.method!=='POST'||!['create','check-in','delete'].includes(action))return json(404,{error:'Not found.'});
+        const body=await readJson(req,4096);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        const current=now(),times=(session.value.progressWrites||[]).filter(t=>t>current-60000);
+        if(times.length>=30)return json(429,{error:'Progress request limit reached.'});
+        times.push(current);session.value.progressWrites=times;
+        return json(200,accounts.progress.change(user.id,action,body));
+      }
       if(path?.startsWith('/api/v1/assistant/')){
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         const action=path.slice('/api/v1/assistant/'.length);
