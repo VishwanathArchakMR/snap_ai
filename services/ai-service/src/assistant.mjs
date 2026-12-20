@@ -54,6 +54,11 @@ export function createAssistant({read,write,fail,now=Date.now}){
     const key=action==='edit-note'?'notes':'tasks',entry=d[key].find(x=>x.id===b.id);if(!entry)fail(404,'Entry not found.');
     entry.text=clean(b.text,key==='notes'?900:200,key==='notes'?'Note':'Task');entry.updatedAt=stamp();
     d.receipts=d.receipts.filter(x=>!x.results.some(y=>y.evidence?.id===b.id||y.evidence?.notes?.some(n=>n.id===b.id)||y.evidence?.tasks?.some(t=>t.id===b.id)));
+   }else if(action==='schedule-task'){
+    const t=d.tasks.find(x=>x.id===b.id);if(!t)fail(404,'Task not found.');
+    if(!['low','normal','high'].includes(b.priority))fail(400,'Choose a valid priority.');
+    if(b.dueDate!==null){if(typeof b.dueDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.dueDate))fail(400,'Use YYYY-MM-DD or null.');const date=new Date(b.dueDate+'T00:00:00Z');if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==b.dueDate)fail(400,'Invalid due date.');}
+    t.priority=b.priority;t.dueDate=b.dueDate;t.updatedAt=stamp();
    }else if(action==='complete-task'){const t=d.tasks.find(x=>x.id===b.id);if(!t)fail(404,'Task not found.');if(typeof b.done!=='boolean')fail(400,'Choose task completion state.');t.done=b.done;}
    else if(action==='delete-task'||action==='delete-note'){const key=action==='delete-task'?'tasks':'notes';if(!d[key].some(x=>x.id===b.id))fail(404,'Entry not found.');d[key]=d[key].filter(x=>x.id!==b.id);d.receipts=d.receipts.filter(x=>!x.results.some(y=>y.evidence?.id===b.id||y.evidence?.notes?.some(n=>n.id===b.id)||y.evidence?.tasks?.some(t=>t.id===b.id)));}
    else if(action==='clear-receipts')d.receipts=[];

@@ -107,7 +107,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
           return json(200,receipt);
         }
         if(action==='cancel'){session.value.planRevision=(session.value.planRevision||0)+1;session.value.pendingPlan=null;return json(200,{cancelled:true});}
-        if(['edit-note','edit-task','complete-task','delete-task','delete-note','clear-receipts'].includes(action))return json(200,accounts.assistant.change(user.id,action,body));
+        if(['edit-note','edit-task','schedule-task','complete-task','delete-task','delete-note','clear-receipts'].includes(action))return json(200,accounts.assistant.change(user.id,action,body));
         return json(404,{error:'Not found.'});
       }
       if(path==='/api/v1/conversations/from-analysis'&&req.method==='POST'){

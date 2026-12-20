@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createStore} from '../src/accounts.mjs';
+const password='test-password-123456';
+test('schedule accepts leap dates, rejects invalid dates and clears deadlines',()=>{const s=createStore(),u=s.register('alice',password).id,x=s.assistant,t=x.execute(u,x.plan('Tasks: study')).results[0].evidence;for(const date of ['2027-02-29','2027-04-31','bad'])assert.throws(()=>x.change(u,'schedule-task',{id:t.id,priority:'high',dueDate:date}),e=>e.status===400);x.change(u,'schedule-task',{id:t.id,priority:'high',dueDate:'2028-02-29'});assert.equal(x.snapshot(u).tasks[0].dueDate,'2028-02-29');x.change(u,'schedule-task',{id:t.id,priority:'normal',dueDate:null});assert.equal(x.snapshot(u).tasks[0].dueDate,null);});
