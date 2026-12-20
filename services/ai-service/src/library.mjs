@@ -1,7 +1,5 @@
 import {randomBytes} from 'node:crypto';
-const tokens=text=>text.toLowerCase().normalize('NFC').match(/[\p{L}\p{N}]+/gu)||[];
-const stop=new Set('a an the is are was were of to in for and or on with what how which who where when why do does did me my i please explain tell about this that it from be as can you'.split(' '));
-const terms=text=>tokens(text).filter(t=>t.length>1&&!stop.has(t));
+import {terms,rank} from './retrieval.mjs';
 export function createLibrary({read,write,fail,now=Date.now}){
  const owner=(s,u)=>s.users.find(x=>x.id===u)||fail(404,'Account not found.');
  const docs=(s,u)=>owner(s,u).documents||[];
@@ -37,8 +35,8 @@ export function createLibrary({read,write,fail,now=Date.now}){
     }else{const text=lines.slice(start,end).join('\n');if(text.trim())chunks.push({documentId:d.id,title:d.title,startLine:start+1,endLine:end,offset:0,text});start=end;}
    }
   }
-  const ranked=chunks.map(c=>{const ts=terms(c.text),counts=new Map();for(const term of ts)counts.set(term,(counts.get(term)||0)+1);const matched=q.filter(term=>counts.has(term));const score=matched.length+matched.reduce((n,term)=>n+Math.min(counts.get(term),3)*0.1,0);return {...c,matched,score};}).filter(c=>c.matched.length>=Math.min(2,q.length)).sort((a,b)=>b.score-a.score||a.documentId.localeCompare(b.documentId)||a.startLine-b.startLine||a.offset-b.offset).slice(0,5);
-  return {query,results:ranked.map((c,i)=>({...c,ref:'S'+(i+1)})),notice:ranked.length?'Local lexical retrieval; excerpts are exact source text, not generated answers.':'No sufficiently matching source excerpts. Try a more specific question.'};
+  const ranked=rank(chunks,query);
+  return {query,results:ranked.map((c,i)=>({...c,ref:'S'+(i+1)})),notice:ranked.length?'Local BM25 lexical retrieval; excerpts are exact source text, not generated answers.':'No sufficiently matching source excerpts. Try a more specific question.'};
  }
  return {list,add,get,remove,search};
 }
