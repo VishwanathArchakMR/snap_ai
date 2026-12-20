@@ -16,8 +16,8 @@ class _MobileAssistantState extends State<MobileAssistant> {
   bool busy=false,consent=false;
   String mode='local',error='';
   SnapApi get api=>widget.api;
-  static const commands=['Note: Remember my project ideas','Tasks: Read chapter one; Practice problems','Guide: wifi router','Word count: one two three','Search workspace: project'];
-  static const names={'save_note':'Save note','create_task':'Create task','search_guides':'Search guides','count_words':'Count words','search_workspace':'Search private workspace'};
+  static const commands=['Note: Remember my project ideas','Tasks: Read chapter one; Practice problems','Guide: wifi router','Word count: one two three','Search workspace: project','Calculate: (25 + 15) * 2','Task summary'];
+  static const names={'save_note':'Save note','create_task':'Create task','search_guides':'Search guides','count_words':'Count words','search_workspace':'Search private workspace','calculate':'Calculate arithmetic','task_summary':'Summarize tasks'};
   @override
   void initState(){super.initState();run(refresh);}
   @override
@@ -44,6 +44,28 @@ class _MobileAssistantState extends State<MobileAssistant> {
   Future<void> change(String action,Map<String,dynamic> body) async{
     final result=await api.call('assistant/$action',body);
     if(mounted)setState((){workspace=result;receipt=null;});
+    await refresh();
+  }
+  Future<void> editEntry(dynamic entry,{required bool task}) async {
+    final controller=TextEditingController(text:entry['text'].toString());
+    final date=TextEditingController(text:entry['dueDate']?.toString()??'');
+    String priority=entry['priority']?.toString()??'normal';
+    try {
+      final accepted=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(context,setDialog)=>AlertDialog(
+        title:Text(task?'Edit task':'Edit note'),
+        content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(controller:controller,maxLength:task?200:900,maxLines:3,decoration:const InputDecoration(labelText:'Text')),
+          if(task)...[
+            TextField(controller:date,decoration:const InputDecoration(labelText:'Due date (YYYY-MM-DD, optional)')),
+            DropdownButtonFormField<String>(initialValue:priority,items:const [DropdownMenuItem(value:'low',child:Text('Low')),DropdownMenuItem(value:'normal',child:Text('Normal')),DropdownMenuItem(value:'high',child:Text('High'))],onChanged:(v)=>setDialog(()=>priority=v??'normal')),
+          ],
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))],
+      )));
+      if(!mounted||accepted!=true)return;
+      if(controller.text.trim()!=entry['text'])await change(task?'edit-task':'edit-note',{'id':entry['id'],'text':controller.text});
+      if(task&&mounted)await change('schedule-task',{'id':entry['id'],'priority':priority,'dueDate':date.text.trim().isEmpty?null:date.text.trim()});
+    }finally{controller.dispose();date.dispose();}
   }
   Future<bool> confirm(String label) async => await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(label),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]))??false;
   Widget panel(List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children)));
@@ -53,6 +75,7 @@ class _MobileAssistantState extends State<MobileAssistant> {
   Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     Text('Task assistant',style:Theme.of(context).textTheme.headlineSmall),
     panel([
+      action('Refresh workspace',refresh),
       const Text('Prepare, review and approve local actions. AI planning sends only the goal to the configured provider.'),
       const SizedBox(height:8),
       DropdownButtonFormField<String>(initialValue:mode,decoration:const InputDecoration(labelText:'Planner'),items:const [DropdownMenuItem(value:'local',child:Text('Local commands')),DropdownMenuItem(value:'cloud',child:Text('AI planner'))],onChanged:busy?null:(v)=>setState((){mode=v??'local';consent=false;plan=null;})),
@@ -77,13 +100,22 @@ class _MobileAssistantState extends State<MobileAssistant> {
       Text('My checklist · ${items('tasks').where((t)=>t['done']==true).length}/${items('tasks').length} done'),
       ...items('tasks').map((t)=>Column(children:[
         CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(t['text'].toString()),value:t['done']==true,onChanged:busy?null:(v)=>run(()=>change('complete-task',{'id':t['id'],'done':v??false}))),
+        Text('Priority: ${t['priority']??'normal'} · Due: ${t['dueDate']??'none'}'),
+        TextButton(onPressed:busy?null:()=>run(()=>editEntry(t,task:true)),child:const Text('Edit / schedule')),
         TextButton(onPressed:busy?null:()=>run(() async {if(await confirm('Delete task and related receipts?'))await change('delete-task',{'id':t['id']});}),child:const Text('Delete task')),
       ])),
       if(items('tasks').isEmpty)const Text('No tasks yet.'),
     ]),
     panel([
       const Text('Private notes'),
-      ...items('notes').map((n)=>ListTile(title:SelectableText(n['text'].toString()),trailing:IconButton(tooltip:'Delete note',icon:const Icon(Icons.delete_outline),onPressed:busy?null:()=>run(() async {if(await confirm('Delete note and related receipts?'))await change('delete-note',{'id':n['id']});})))),
+      ...items('notes').map((n)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        SelectableText("${n['pinned']==true?'📌 ':''}${n['text']}"),
+        Wrap(children:[
+          TextButton(onPressed:busy?null:()=>run(()=>editEntry(n,task:false)),child:const Text('Edit note')),
+          TextButton(onPressed:busy?null:()=>run(()=>change('pin-note',{'id':n['id'],'pinned':n['pinned']!=true})),child:Text(n['pinned']==true?'Unpin':'Pin')),
+          TextButton(onPressed:busy?null:()=>run(() async {if(await confirm('Delete note and related receipts?'))await change('delete-note',{'id':n['id']});}),child:const Text('Delete note')),
+        ]),
+      ])),
       if(items('notes').isEmpty)const Text('No notes yet.'),
     ]),
     panel([
