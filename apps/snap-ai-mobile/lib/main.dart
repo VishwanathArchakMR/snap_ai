@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'snap_api.dart';
 import 'mobile_assistant.dart';
 import 'mobile_home.dart';
+import 'mobile_community.dart';
 
 void main() => runApp(SnapApp(api: SnapApi()));
 
@@ -226,11 +227,12 @@ class _WorkspaceState extends State<Workspace> {
       else if(dest=='discover'){query.text=input;discovery=null;tab=2;}
       else if(dest=='history'){tab=3;}
       else if(dest=='assistant'){assistantGoal=input;assistantMode=r['planner']?.toString()??'local';tab=4;}
-      else if(dest=='community'){info='Community is currently available on the web client.';tab=6;}
+      else if(dest=='community'){tab=7;}
       else{tab=6;}
     });
   }
   Widget home()=>MobileHome(key:ValueKey(user),api:api,username:user,onOpen:(r)=>run(()=>openRoute(r)),onSessionExpired:(){if(mounted)setState(reset);});
+  Widget communityPage()=>user==null?panel([heading('Community'),const Text('Sign into an account first.')]):MobileCommunity(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,initialGoal:assistantGoal,initialMode:assistantMode,onSessionExpired:(){if(mounted)setState(reset);});
   Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     heading('Settings'),panel([Text(user==null?'Local guest':'Signed in as $user'),
@@ -245,7 +247,7 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   @override
   Widget build(BuildContext context){
-    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home];
+    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage];
     const navTabs=[6,0,1,2,5];
     return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
       body:SafeArea(child:Column(children:[

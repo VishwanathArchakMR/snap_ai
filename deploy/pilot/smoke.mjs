@@ -32,6 +32,8 @@ const tasksPlan=await (await post('assistant/plan',{goal:'Tasks: Container sched
 const taskReceipt=await (await post('assistant/execute',{id:tasksPlan.id,approve:true},account)).json();
 const taskId=taskReceipt.results[0].evidence.id;
 assert.equal((await post('assistant/schedule-task',{id:taskId,priority:'high',dueDate:'2027-01-02'},account)).status,200);
+const goal=await (await post('progress/create',{title:'Read daily',category:'learning'},account)).json();
+assert.equal((await post('progress/check-in',{id:goal.goals[0].id,date:goal.today,done:true},account)).status,200);
 compose('stop','web','backend');
 compose('up','-d','--force-recreate','--wait');
 await wait();
@@ -40,6 +42,7 @@ const fresh=cookie(await post('account/login',{username:'containeruser',password
 assert.deepEqual((await (await get('preferences',fresh)).json()).categories,['technology']);
 assert.equal((await (await get('community/snapshot',fresh)).json()).posts[0].text,'persisted container post');
 const assistant=await (await get('assistant/workspace',fresh)).json();assert.equal(assistant.notes[0].text,'Docker persistence proof');assert.ok(assistant.receipts.some(r=>r.id===plan.id));assert.equal(assistant.tasks[0].dueDate,'2027-01-02');assert.equal(assistant.tasks[0].priority,'high');
+const progress=await (await get('progress/goals',fresh)).json();assert.equal(progress.goals[0].title,'Read daily');assert.equal(progress.goals[0].checkinsLast7,1);
 const metrics=JSON.parse(compose('exec','-T','backend','node','-e',"fetch('http://127.0.0.1:8002/metrics').then(r=>r.text()).then(console.log)"));
 assert.ok(metrics.groups['access:2xx'].count>=1);
 console.log('Container startup, isolation, restart, persistence and metrics checks passed.');

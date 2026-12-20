@@ -16,7 +16,7 @@ class _MobileHomeState extends State<MobileHome>{
  String category='personal',error='';
  bool busy=false;
  Map<String,dynamic>? overview,route;
- static const shortcuts=[('chat','Ask AI'),('vision','Scan & understand'),('assistant','My day'),('progress','My progress'),('discover','Discover'),('history','History')];
+ static const shortcuts=[('chat','Ask AI'),('vision','Scan & understand'),('assistant','My day'),('progress','My progress'),('community','Community'),('discover','Discover'),('history','History')];
  @override
  void initState(){super.initState();run(refresh);}
  @override
@@ -51,7 +51,7 @@ class _MobileHomeState extends State<MobileHome>{
     if(error.isNotEmpty)Text(error,style:TextStyle(color:Theme.of(context).colorScheme.error)),
     if(busy)const LinearProgressIndicator(),
    ]),
-   Wrap(spacing:8,runSpacing:6,children:shortcuts.map((x)=>ActionChip(label:Text(x.$2),onPressed:busy?null:()=>open({'destination':x.$1,'input':'','requiresAccount':['chat','assistant','progress'].contains(x.$1)}))).toList()),
+   Wrap(spacing:8,runSpacing:6,children:shortcuts.map((x)=>ActionChip(label:Text(x.$2),onPressed:busy?null:()=>open({'destination':x.$1,'input':'','requiresAccount':['chat','assistant','progress','community'].contains(x.$1)}))).toList()),
    panel([
     Text('My day',style:Theme.of(context).textTheme.titleLarge),
     if(day!=null)Text("${day['openTasks']} open tasks · ${day['dueToday']} due today · ${day['overdue']} overdue · ${day['notes']} notes") else const Text('Sign in to see your personal overview.'),

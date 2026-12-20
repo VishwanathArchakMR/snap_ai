@@ -96,6 +96,10 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 - [Original architecture](docs/original-architecture.md): prior roadmap, not verified capabilities.
 - [Original CI design](docs/planned-ci.yml): archived until the planned services are implemented. The active workflow runs real pilot tests.
 
+## Product direction
+
+[SNAP.AI product vision and implementation roadmap](docs/product-vision.md): the Home experience connects AI, vision, personal progress, community, everyday productivity and discovery. The default home is implemented in web and Android, with account-scoped daily overview and persistent private habit check-ins. Local intent rules propose a capability; they do not send data or execute actions automatically.
+
 ## Development sequence
 
 1. Image analysis vertical slice (previous CI passed).
@@ -110,6 +114,7 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 10. Optional local pretrained classification and English OCR (web/mobile/deployment CI passed; OCR smoke test misread one character; character-error-rate evaluation added).
 11. Local task execution and visual-context conversations (all five CI jobs passed).
 12. Dependency-aware AI planning, workspace search/export, Android assistant and multimodal conversations (CI passed after Android dialog fix).
-13. Task scheduling, editing, pinned notes, offline arithmetic, summaries and batch completion (CI pending).
+13. Task scheduling, editing, pinned notes, offline arithmetic, summaries and batch completion (CI passed).
+14. Unified product home, local intent routing, personal progress and Android community (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.

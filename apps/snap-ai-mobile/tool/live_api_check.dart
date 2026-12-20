@@ -41,6 +41,10 @@ Future<void> main() async {
   final overview=await api.call('hub/overview');
   check(overview['progress']['completedToday']==1,'private progress check-in');
   check((await api.call('hub/route',{'goal':'Scan a photo'}))['destination']=='vision','intent routing');
+  await api.call('community/settings',{'enabled':true,'name':'Mobile community','bio':''});
+  await api.call('community/post',{'text':'Hello from Android API'});
+  final community=await api.call('community/snapshot');
+  check(community['posts'][0]['text']=='Hello from Android API','mobile community post');
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}
