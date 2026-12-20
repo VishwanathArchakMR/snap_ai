@@ -1,5 +1,5 @@
 import {randomBytes} from 'node:crypto';
-export const TOOL_LIMITS=Object.freeze({save_note:900,create_task:200,search_guides:900,count_words:900,search_workspace:200});
+export const TOOL_LIMITS=Object.freeze({save_note:900,create_task:200,search_guides:900,count_words:900,search_workspace:200,calculate:200});
 export function validateSteps(value,fail){
  if(!Array.isArray(value)||value.length<1||value.length>8)fail(400,'A plan must contain 1–8 steps.');
  return value.map((step,i)=>{

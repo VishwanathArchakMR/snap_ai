@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {calculate} from '../src/calculator.mjs';import {createStore} from '../src/accounts.mjs';
+test('arithmetic grammar',()=>{assert.equal(calculate('2+3*4'),14);assert.equal(calculate('(2+3)*4'),20);assert.equal(calculate('-2.5*4'),-10);for(const bad of ['1/0','1+','globalThis','2**3','1 2','('.repeat(25)+'1'+')'.repeat(25)])assert.throws(()=>calculate(bad));});
+test('assistant records results and failure',()=>{const s=createStore(),u=s.register('alice','test-password-123456').id;assert.equal(s.assistant.execute(u,s.assistant.plan('Calculate: 100/4')).results[0].evidence.result,25);assert.equal(s.assistant.execute(u,s.assistant.plan('Calculate: 1/0')).results[0].status,'failed');});
