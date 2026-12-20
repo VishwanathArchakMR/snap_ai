@@ -5,6 +5,7 @@ import {community,removeCommunityAccount} from './community.mjs';
 import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
 import {createAssistant} from './assistant.mjs';
 import {createProgress} from './progress.mjs';
+import {createLearning} from './learning.mjs';
 import {createLibrary} from './library.mjs';
 
 export class AccountError extends Error {constructor(status,message){super(message);this.status=status;}}
@@ -81,5 +82,6 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
   const assistant=createAssistant({read:()=>state,write:commit,fail,now});
   const progress=createProgress({read:()=>state,write:commit,fail,now});
   const library=createLibrary({read:()=>state,write:commit,fail,now});
-  return {library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  const learning=createLearning({read:()=>state,write:commit,fail,now});
+  return {learning,library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }
