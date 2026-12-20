@@ -21,7 +21,7 @@ export function createLibrary({read,write,fail,now=Date.now}){
  }
  function get(u,id){const d=docs(read(),u).find(d=>d.id===id);if(!d)fail(404,'Document not found.');return {...meta(d),text:d.text};}
  function exportAll(u){return {version:1,exportedAt:new Date(now()).toISOString(),documents:docs(read(),u).map(d=>({...meta(d),text:d.text}))};}
- function remove(u,id){get(u,id);const next=structuredClone(read());owner(next,u).documents=docs(next,u).filter(d=>d.id!==id);write(next);return list(u);}
+ function remove(u,id){get(u,id);const next=structuredClone(read());const account=owner(next,u);account.documents=docs(next,u).filter(d=>d.id!==id);if(account.cards)account.cards=account.cards.filter(c=>c.source?.documentId!==id);write(next);return list(u);}
  function search(u,query,documentId){
   if(typeof query!=='string'||!query.trim()||query.length>500)fail(400,'Enter a question of 1–500 characters.');
   const selected=documentId===undefined||documentId===null?docs(read(),u):[get(u,documentId)];
