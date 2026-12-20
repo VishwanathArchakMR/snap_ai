@@ -79,7 +79,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         const action=path.slice('/api/v1/learning/'.length);
         if(req.method==='GET'&&action==='cards')return json(200,{cards:accounts.learning.list(user.id)});
         if(req.method==='GET'&&action==='stats')return json(200,accounts.learning.stats(user.id));
-        if(req.method!=='POST'||!['add','delete','due','review','from-source'].includes(action))return json(404,{error:'Not found.'});
+        if(req.method!=='POST'||!['add','delete','due','review','from-source','edit'].includes(action))return json(404,{error:'Not found.'});
         const body=await readJson(req,16384);
         if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
         const current=now(),times=(session.value.learningWrites||[]).filter(t=>t>current-60000);
@@ -99,6 +99,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(action==='add')return json(201,accounts.learning.add(user.id,body));
         if(action==='due')return json(200,{cards:accounts.learning.due(user.id,body.deck)});
         if(action==='review')return json(200,accounts.learning.review(user.id,body));
+        if(action==='edit')return json(200,accounts.learning.edit(user.id,body));
         return json(200,{cards:accounts.learning.remove(user.id,body.id)});
       }
       if(path?.startsWith('/api/v1/library/')){
