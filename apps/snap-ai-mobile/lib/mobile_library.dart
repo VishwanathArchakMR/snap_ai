@@ -29,10 +29,19 @@ class _MobileLibraryState extends State<MobileLibrary>{
  void invalidate(){preview=null;answer=null;consent=false;}
  Widget panel(List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children)));
  Widget action(String label,Future<void> Function() fn,{bool available=true})=>FilledButton(onPressed:busy||!available?null:()=>run(fn),child:Text(label));
+ Future<void> editMetadata(dynamic d) async{
+  final name=TextEditingController(text:d['title'].toString()),tags=TextEditingController(text:(d['tags'] as List? ?? []).join(', '));
+  try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Edit document'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,maxLength:100,decoration:const InputDecoration(labelText:'Title')),TextField(controller:tags,maxLength:250,decoration:const InputDecoration(labelText:'Comma-separated tags'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));if(!mounted||ok!=true)return;await widget.api.call('library/update',{'id':d['id'],'title':name.text,'tags':tags.text.split(',').map((t)=>t.trim()).where((t)=>t.isNotEmpty).toList()});if(mounted)setState((){view=null;invalidate();});await refresh();}finally{name.dispose();tags.dispose();}
+ }
+ Future<void> makeCard(dynamic x) async{
+  final deck=TextEditingController(text:x['title'].toString().length>60?x['title'].toString().substring(0,60):x['title'].toString()),front=TextEditingController();
+  try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Save exact excerpt as flashcard?'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:deck,maxLength:60,decoration:const InputDecoration(labelText:'Deck')),TextField(controller:front,maxLength:500,decoration:const InputDecoration(labelText:'Question'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));if(!mounted||ok!=true||preview==null)return;await widget.api.call('learning/from-source',{'previewId':preview!['previewId'],'ref':x['ref'],'deck':deck.text,'front':front.text,'save':true});if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Flashcard saved in My learning.')));}finally{deck.dispose();front.dispose();}
+ }
  Future<void> read(dynamic id) async{final d=await widget.api.call('library/get',{'id':id});if(mounted)setState(()=>view=d);}
  List<Widget> passages(List<dynamic> items)=>items.map((x)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
   const Divider(),Text("[${x['ref']}] ${x['title']}",style:const TextStyle(fontWeight:FontWeight.bold)),
   Text("Lines ${x['startLine']}–${x['endLine']}"),SelectableText(x['text'].toString()),action('View source document',()=>read(x['documentId'])),
+  if(preview!=null&&answer==null)action('Make flashcard from excerpt',()=>makeCard(x)),
  ])).toList();
  @override
  Widget build(BuildContext context){
@@ -59,7 +68,7 @@ class _MobileLibraryState extends State<MobileLibrary>{
    if(answer!=null)...[const Divider(),SelectableText(answer!['answer']?.toString()??'No usable cited answer returned.'),Text(answer!['notice'].toString()),...passages(answer!['sources'] as List)],
   ]),
   panel([
-   const Text('Add private document. Paste text only; no PDF/Word parsing. Saved text is unencrypted in your local account store.'),
+   const Text('Add private document. Paste text here; PDF/Word file import is available on the web client. Saved text is unencrypted in your local account store.'),
    TextField(controller:title,maxLength:100,enabled:!busy,decoration:const InputDecoration(labelText:'Title'),onChanged:(_)=>setState(()=>save=false)),
    TextField(controller:text,maxLength:60000,maxLines:6,enabled:!busy,decoration:const InputDecoration(labelText:'Document text'),onChanged:(_)=>setState(()=>save=false)),
    CheckboxListTile(title:const Text('Save this text in my private account'),value:save,onChanged:busy?null:(v)=>setState(()=>save=v??false)),
@@ -69,9 +78,11 @@ class _MobileLibraryState extends State<MobileLibrary>{
    Text('My library · ${documents.length}/20 documents'),action('Refresh library',refresh),
    ...documents.map((d)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     const Divider(),Text(d['title'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),Text("${d['source']} · ${d['characters']} characters"),
+    Text((d['tags'] as List? ?? []).join(', ')),
+    action('Edit title and tags',()=>editMetadata(d)),
     action('Read document',()=>read(d['id'])),
     action('Search this document',() async{setState((){scope=d['id'].toString();invalidate();});}),
-    action('Delete document',() async{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delete private document?'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(!mounted||ok!=true)return;await widget.api.call('library/delete',{'id':d['id']});if(mounted)setState((){if(view?['id']==d['id'])view=null;if(scope==d['id'])scope='';invalidate();});await refresh();}),
+    action('Delete document',() async{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delete document and source-linked flashcards?'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),TextButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Delete'))]));if(!mounted||ok!=true)return;await widget.api.call('library/delete',{'id':d['id']});if(mounted)setState((){if(view?['id']==d['id'])view=null;if(scope==d['id'])scope='';invalidate();});await refresh();}),
    ])),
    if(view!=null)...[const Divider(),Text(view!['title'].toString()),SelectableText(view!['text'].toString()),TextButton(onPressed:()=>setState(()=>view=null),child:const Text('Close document'))],
   ]),
