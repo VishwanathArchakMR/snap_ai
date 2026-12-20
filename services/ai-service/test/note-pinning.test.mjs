@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createStore} from '../src/accounts.mjs';
+const password='test-password-123456';
+test('pin and unpin preserve owner-only ordering',()=>{let now=Date.now();const s=createStore({now:()=>now}),u=s.register('alice',password).id,v=s.register('bob',password).id,x=s.assistant,n=x.execute(u,x.plan('Note: first')).results[0].evidence;now+=1000;x.execute(u,x.plan('Note: second'));assert.equal(x.snapshot(u).notes[0].text,'second');x.change(u,'pin-note',{id:n.id,pinned:true});assert.equal(x.snapshot(u).notes[0].text,'first');assert.throws(()=>x.change(v,'pin-note',{id:n.id,pinned:false}),e=>e.status===404);x.change(u,'pin-note',{id:n.id,pinned:false});assert.equal(x.snapshot(u).notes[0].text,'second');});

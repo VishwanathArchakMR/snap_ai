@@ -47,13 +47,15 @@ export function createAssistant({read,write,fail,now=Date.now}){
    const receipt={id:plan.id,goal:plan.goal,results,completedAt:stamp(),source:plan.source||'local'};d.receipts.unshift(receipt);d.receipts=d.receipts.slice(0,20);return receipt;
   });
  }
- function snapshot(u){return structuredClone(get(read(),u));}
+ function snapshot(u){const d=structuredClone(get(read(),u));d.notes.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)||b.createdAt.localeCompare(a.createdAt));return d;}
  function change(u,action,b){
   return mutate(u,d=>{
    if(action==='edit-note'||action==='edit-task'){
     const key=action==='edit-note'?'notes':'tasks',entry=d[key].find(x=>x.id===b.id);if(!entry)fail(404,'Entry not found.');
     entry.text=clean(b.text,key==='notes'?900:200,key==='notes'?'Note':'Task');entry.updatedAt=stamp();
     d.receipts=d.receipts.filter(x=>!x.results.some(y=>y.evidence?.id===b.id||y.evidence?.notes?.some(n=>n.id===b.id)||y.evidence?.tasks?.some(t=>t.id===b.id)));
+   }else if(action==='pin-note'){
+    const n=d.notes.find(x=>x.id===b.id);if(!n)fail(404,'Note not found.');if(typeof b.pinned!=='boolean')fail(400,'Choose pin state.');n.pinned=b.pinned;
    }else if(action==='schedule-task'){
     const t=d.tasks.find(x=>x.id===b.id);if(!t)fail(404,'Task not found.');
     if(!['low','normal','high'].includes(b.priority))fail(400,'Choose a valid priority.');
