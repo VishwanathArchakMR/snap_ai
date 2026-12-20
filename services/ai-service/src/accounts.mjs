@@ -70,11 +70,12 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
     target.messages.push({role:'user',text:message},{role:'assistant',text:answer});
     target.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(target);
   }
+  function renameConversation(user,cid,title){conversationFor(state,user,cid);if(typeof title!=='string'||!title.trim()||title.length>100)fail(400,'Title must be 1–100 characters.');const next=structuredClone(state),c=conversationFor(next,user,cid);c.title=title.trim();c.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(c);}
   function remove(user,cid){conversationFor(state,user,cid);const next=structuredClone(state),u=lookup(next,user);u.conversations=u.conversations.filter(c=>c.id!==cid);commit(next);}
   function getPreferences(user){return structuredClone(userFor(user).preferences||{categories:[]});}
   function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});
   const assistant=createAssistant({read:()=>state,write:commit,fail,now});
-  return {assistant,register,authenticate,createConversation,list,get,append,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  return {assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }

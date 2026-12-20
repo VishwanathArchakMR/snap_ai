@@ -175,10 +175,13 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
           res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
           return json(200,{deleted:true});
         }
-        const match=/^\/api\/v1\/conversations\/([a-f0-9]{32})(?:\/(message|delete))?$/.exec(path);
+        const match=/^\/api\/v1\/conversations\/([a-f0-9]{32})(?:\/(message|delete|rename))?$/.exec(path);
         if(!match)return json(404,{error:'Not found.'});
         const [,cid,action]=match;
         if(req.method==='GET'&&!action)return json(200,accounts.get(user.id,cid));
+        if(req.method==='POST'&&action==='rename'){
+          const body=await readJson(req,2048);if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});return json(200,accounts.renameConversation(user.id,cid,body.title));
+        }
         if(req.method==='POST'&&action==='delete'){
           await readJson(req,2048);if(busy)return json(409,{error:'Wait for active analysis to finish.'});
           accounts.remove(user.id,cid);return json(200,{deleted:true});
