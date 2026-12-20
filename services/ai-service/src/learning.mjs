@@ -16,5 +16,15 @@ export function createLearning({read,write,fail,now=Date.now}){
  }
  function list(u){return structuredClone(cards(read(),u));}
  function remove(u,id){lookup(read(),u,id);const next=structuredClone(read());owner(next,u).cards=cards(next,u).filter(c=>c.id!==id);write(next);return list(u);}
- return {add,list,remove};
+ function due(u,deck){if(deck!==undefined&&(typeof deck!=='string'||deck.length>60))fail(400,'Invalid deck.');return list(u).filter(c=>(!deck||c.deck===deck)&&Date.parse(c.dueAt)<=now()).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id));}
+ function review(u,b){
+  const old=lookup(read(),u,b.id);
+  if(!['again','hard','good','easy'].includes(b.rating)||b.reviews!==old.reviews)fail(409,'Review changed or rating invalid. Refresh the deck.');
+  if(Date.parse(old.dueAt)>now())fail(409,'Card is not due yet.');
+  const next=structuredClone(read()),card=lookup(next,u,b.id),prior=card.intervalDays||1;
+  const days=b.rating==='again'?0:b.rating==='hard'?Math.max(1,Math.round(prior*1.2)):b.rating==='good'?Math.max(1,prior*2):Math.max(3,prior*3);
+  card.intervalDays=Math.min(days,180);card.dueAt=new Date(now()+(days===0?10*60000:card.intervalDays*DAY)).toISOString();
+  card.reviews++;card.lastReviewedAt=stamp();card.lastRating=b.rating;write(next);return structuredClone(card);
+ }
+ return {add,list,remove,due,review};
 }
