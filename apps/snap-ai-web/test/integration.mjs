@@ -28,8 +28,16 @@ try{
  assert.equal((await post('assistant/execute',{id:plan.id,approve:false},account)).status,400);
  assert.equal((await post('assistant/execute',{id:plan.id,approve:true},account)).status,200);
  const workspace=await (await fetch(api+'assistant/workspace',{headers:{cookie:account}})).json();assert.equal(workspace.tasks.length,2);
+ const task=workspace.tasks[0];
+ assert.equal((await post('assistant/edit-task',{id:task.id,text:'Updated task'},account)).status,200);
+ assert.equal((await post('assistant/schedule-task',{id:task.id,priority:'high',dueDate:'2027-01-02'},account)).status,200);
+ assert.equal((await post('assistant/bulk-complete',{ids:workspace.tasks.map(t=>t.id),done:true},account)).status,200);
+ const updated=await (await fetch(api+'assistant/workspace',{headers:{cookie:account}})).json();assert.equal(updated.tasks[0].text,'Updated task');assert.equal(updated.tasks[0].dueDate,'2027-01-02');assert.ok(updated.tasks.every(t=>t.done));
+ const calcPlan=await (await post('assistant/plan',{goal:'Calculate: (25+15)*2'},account)).json();
+ const calculated=await (await post('assistant/execute',{id:calcPlan.id,approve:true},account)).json();assert.equal(calculated.results[0].evidence.result,80);
  const evidence=await (await post('analyze',{image:png,engine:'metadata',question:'Web evidence'},account)).json();
  const visual=await (await post('conversations/from-analysis',{evidenceId:evidence.evidenceId,title:'Visual chat',save:true},account)).json();assert.equal(visual.evidence.question,'Web evidence');
+ assert.equal((await (await post('conversations/'+visual.id+'/rename',{title:'Renamed visual chat'},account)).json()).title,'Renamed visual chat');
  assert.equal((await post('conversations/'+visual.id+'/message',{message:'Inspect',image:png,consent:false},account)).status,400);
  assert.equal((await post('logout',{},account)).status,200);
  assert.equal((await fetch(api+'history',{headers:{cookie:account}})).status,401);

@@ -109,6 +109,7 @@ Browser image picker → same-origin HTTP API → bounded payload and image-head
 9. Private Docker stack, SQLite migration and observability (container build/restart CI passed).
 10. Optional local pretrained classification and English OCR (web/mobile/deployment CI passed; OCR smoke test misread one character; character-error-rate evaluation added).
 11. Local task execution and visual-context conversations (all five CI jobs passed).
-12. Dependency-aware AI planning, workspace search/export, Android assistant and multimodal conversations (ten-commit upgrade; CI pending).
+12. Dependency-aware AI planning, workspace search/export, Android assistant and multimodal conversations (CI passed after Android dialog fix).
+13. Task scheduling, editing, pinned notes, offline arithmetic, summaries and batch completion (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.

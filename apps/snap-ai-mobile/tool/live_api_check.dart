@@ -29,6 +29,13 @@ Future<void> main() async {
   check(tasks.length==2,'persisted checklist');
   await api.call('assistant/complete-task',{'id':tasks[0]['id'],'done':true});
   check((await api.call('assistant/workspace'))['tasks'][0]['done']==true,'task completion');
+  await api.call('assistant/edit-task',{'id':tasks[0]['id'],'text':'Updated mobile task'});
+  await api.call('assistant/schedule-task',{'id':tasks[0]['id'],'dueDate':'2027-01-02','priority':'high'});
+  final scheduled=(await api.call('assistant/workspace'))['tasks'][0];
+  check(scheduled['text']=='Updated mobile task'&&scheduled['priority']=='high'&&scheduled['dueDate']=='2027-01-02','task editing and schedule');
+  final math=await api.call('assistant/plan',{'goal':'Calculate: 2+3*4'});
+  final calculated=await api.call('assistant/execute',{'id':math['id'],'approve':true});
+  check(calculated['results'][0]['evidence']['result']==14,'offline calculator');
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}
