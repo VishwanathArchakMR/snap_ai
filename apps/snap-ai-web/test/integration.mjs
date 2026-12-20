@@ -23,6 +23,10 @@ try{
  assert.equal((await post('community/settings',{enabled:true,name:'Integration',bio:''},account)).status,200);
  assert.equal((await post('community/post',{text:'Hello community'},account)).status,200);
  assert.equal((await (await fetch(api+'community/snapshot',{headers:{cookie:account}})).json()).posts[0].text,'Hello community');
+ const route=await (await post('hub/route',{goal:'Scan a photo'},account)).json();assert.equal(route.destination,'vision');
+ const createdGoal=await (await post('progress/create',{title:'Daily reading',category:'learning'},account)).json();
+ assert.equal((await post('progress/check-in',{id:createdGoal.goals[0].id,date:createdGoal.today,done:true},account)).status,200);
+ const hub=await (await fetch(api+'hub/overview',{headers:{cookie:account}})).json();assert.equal(hub.progress.completedToday,1);
  const plan=await (await post('assistant/plan',{goal:'Tasks: Web integration task; Review result',mode:'local'},account)).json();
  assert.equal(plan.steps.length,2);
  assert.equal((await post('assistant/execute',{id:plan.id,approve:false},account)).status,400);

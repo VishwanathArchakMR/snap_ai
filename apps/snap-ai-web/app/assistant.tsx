@@ -10,11 +10,11 @@ async function request<T>(action:string,body?:object):Promise<T>{
  const d=await r.json();if(!r.ok)throw Error(d.error||'Assistant unavailable.');return d;
 }
 const names:Record<string,string>={save_note:'Save private note',create_task:'Create checklist item',search_guides:'Search local guide catalogue',count_words:'Count words and characters',search_workspace:'Search private workspace',calculate:'Calculate arithmetic',task_summary:'Summarize tasks'};
-export default function Assistant(){
- const [goal,setGoal]=useState(''),[plan,setPlan]=useState<Plan|null>(null),[workspace,setWorkspace]=useState<Workspace|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState<Receipt|null>(null);
+export default function Assistant({initialGoal='',initialMode='local'}:{initialGoal?:string;initialMode?:'local'|'cloud'}={}){
+ const [goal,setGoal]=useState(initialGoal),[plan,setPlan]=useState<Plan|null>(null),[workspace,setWorkspace]=useState<Workspace|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[receipt,setReceipt]=useState<Receipt|null>(null);
  const [selected,setSelected]=useState<string[]>([]),[editing,setEditing]=useState<{kind:'task'|'note';entry:Entry}|null>(null),[editText,setEditText]=useState(''),[due,setDue]=useState(''),[priority,setPriority]=useState<'low'|'normal'|'high'>('normal');
  const [filter,setFilter]=useState(''),[taskStatus,setTaskStatus]=useState('all');
- const [mode,setMode]=useState<'local'|'cloud'>('local'),[consent,setConsent]=useState(false);
+ const [mode,setMode]=useState<'local'|'cloud'>(initialMode),[consent,setConsent]=useState(false);
  const lock=useRef(false),alive=useRef(true);
  const refresh=async()=>{const d=await request<Workspace>('workspace');if(alive.current)setWorkspace(d);};
  useEffect(()=>{alive.current=true;void refresh().catch(e=>{if(alive.current)setError(e instanceof Error?e.message:'Workspace unavailable.');});return()=>{alive.current=false;};},[]);
