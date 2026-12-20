@@ -1,0 +1,31 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createStore} from '../src/accounts.mjs';import {createServer} from '../server.mjs';
+const password='test-password-123456';
+test('private exact excerpts and deletion, no hallucinated search results',()=>{
+ const s=createStore(),a=s.register('alice',password).id,b=s.register('bobby',password).id;
+ const d=s.library.add(a,{title:'Networking',text:'TCP provides reliable ordered delivery.\nUDP is connectionless.'});
+ assert.equal(s.library.list(b).length,0);assert.throws(()=>s.library.get(b,d.id),e=>e.status===404);
+ const r=s.library.search(a,'TCP reliable');assert.equal(r.results[0].text,'TCP provides reliable ordered delivery.\nUDP is connectionless.');assert.equal(r.results[0].startLine,1);
+ assert.equal(s.library.search(a,'quantum astronomy').results.length,0);
+ assert.throws(()=>s.library.add(a,{title:'Duplicate',text:'TCP provides reliable ordered delivery.\nUDP is connectionless.'}),e=>e.status===409);
+ s.library.remove(a,d.id);assert.equal(s.library.search(a,'TCP reliable').results.length,0);
+});
+test('HTTP cloud answer requires preview and consent, transmits only matching excerpts',async t=>{
+ const code='library-test-access-123456789',calls=[];
+ const s=createServer({passcode:code,env:{GEMINI_API_KEY:'mock',SNAP_GEMINI_CHAT_MODEL:'mock-model'},fetchImpl:async(url,opts)=>{calls.push(JSON.parse(opts.body));return {ok:true,json:async()=>({candidates:[{content:{parts:[{text:'TCP provides reliable delivery [S1].'}]}}]})};}});
+ await new Promise(r=>s.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>s.close(r)));
+ const base='http://127.0.0.1:'+s.address().port+'/api/v1/';
+ const post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)});
+ const cookie=r=>r.headers.get('set-cookie').split(';')[0];
+ const guest=cookie(await post('login',{code}));assert.equal((await post('library/search',{query:'TCP'},guest)).status,403);
+ await post('account/register',{username:'alice',password},guest);const u=cookie(await post('account/login',{username:'alice',password}));
+ assert.equal((await post('library/add',{title:'Notes',text:'TCP reliable'},u)).status,400);
+ await post('library/add',{title:'Notes',text:'TCP provides reliable delivery.',save:true},u);
+ await post('library/add',{title:'Private unrelated',text:'unrelated secret',save:true},u);
+ const preview=await (await post('library/search',{query:'TCP reliable'},u)).json();
+ assert.equal(preview.results.length,1);
+ const payload={previewId:preview.previewId,provider:'gemini',consent:true,consentProvider:'gemini'};
+ assert.equal((await post('library/answer',{...payload,consentProvider:'claude'},u)).status,400);assert.equal(calls.length,0);
+ const answer=await (await post('library/answer',payload,u)).json();assert.match(answer.answer,/\[S1\]/);assert.equal(answer.sources.length,1);assert.ok(!JSON.stringify(calls).includes('unrelated secret'));
+ assert.equal((await post('library/answer',payload,u)).status,409);
+});
