@@ -36,6 +36,11 @@ Future<void> main() async {
   final math=await api.call('assistant/plan',{'goal':'Calculate: 2+3*4'});
   final calculated=await api.call('assistant/execute',{'id':math['id'],'approve':true});
   check(calculated['results'][0]['evidence']['result']==14,'offline calculator');
+  final goal=await api.call('progress/create',{'title':'Read daily','category':'learning'});
+  await api.call('progress/check-in',{'id':goal['goals'][0]['id'],'date':goal['today'],'done':true});
+  final overview=await api.call('hub/overview');
+  check(overview['progress']['completedToday']==1,'private progress check-in');
+  check((await api.call('hub/route',{'goal':'Scan a photo'}))['destination']=='vision','intent routing');
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}

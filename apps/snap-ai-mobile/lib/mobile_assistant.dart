@@ -5,7 +5,8 @@ import 'snap_api.dart';
 class MobileAssistant extends StatefulWidget {
   final SnapApi api;
   final VoidCallback onSessionExpired;
-  const MobileAssistant({super.key, required this.api, required this.onSessionExpired});
+  final String initialGoal,initialMode;
+  const MobileAssistant({super.key, required this.api, required this.onSessionExpired,this.initialGoal='',this.initialMode='local'});
   @override
   State<MobileAssistant> createState() => _MobileAssistantState();
 }
@@ -19,7 +20,7 @@ class _MobileAssistantState extends State<MobileAssistant> {
   static const commands=['Note: Remember my project ideas','Tasks: Read chapter one; Practice problems','Guide: wifi router','Word count: one two three','Search workspace: project','Calculate: (25 + 15) * 2','Task summary'];
   static const names={'save_note':'Save note','create_task':'Create task','search_guides':'Search guides','count_words':'Count words','search_workspace':'Search private workspace','calculate':'Calculate arithmetic','task_summary':'Summarize tasks'};
   @override
-  void initState(){super.initState();run(refresh);}
+  void initState(){super.initState();goal.text=widget.initialGoal;mode=widget.initialMode;run(refresh);}
   @override
   void dispose(){goal.dispose();super.dispose();}
   Future<void> refresh() async{

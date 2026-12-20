@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'snap_api.dart';
 import 'mobile_assistant.dart';
+import 'mobile_home.dart';
 
 void main() => runApp(SnapApp(api: SnapApi()));
 
@@ -35,7 +36,8 @@ class _WorkspaceState extends State<Workspace> {
   final picker = ImagePicker();
   static const categories = ['technology','learning','food','shopping','everyday'];
   bool busy=false, signed=false, consent=false, remember=false, chatConsent=false;
-  int tab=0;
+  int tab=6;
+  String assistantGoal='',assistantMode='local';
   String? user, error, info;
   String engine='metadata';
   String health='Checking backend';
@@ -58,7 +60,7 @@ class _WorkspaceState extends State<Workspace> {
     api.close();super.dispose();
   }
   void reset(){
-    api.clearSession();signed=false;user=null;tab=0;engine='metadata';consent=false;remember=false;chatConsent=false;
+    api.clearSession();signed=false;user=null;tab=6;assistantGoal='';assistantMode='local';engine='metadata';consent=false;remember=false;chatConsent=false;
     image=null;mime=null;chatImage=null;chatMime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
     for(final c in [code,username,password,question,query,title,message]){c.clear();}
   }
@@ -85,7 +87,7 @@ class _WorkspaceState extends State<Workspace> {
       final d=await api.call(account?'account/login':'login',account?
         {'username':username.text,'password':password.text}:{'code':code.text});
       if(!mounted)return;
-      setState((){signed=true;user=(d['user'] as Map?)?['username']?.toString();tab=0;});
+      setState((){signed=true;user=(d['user'] as Map?)?['username']?.toString();tab=6;});
       await refresh();await checkHealth();
     }finally{if(mounted){code.clear();password.clear();}}
   }
@@ -210,7 +212,26 @@ class _WorkspaceState extends State<Workspace> {
     ...history.map((h)=>panel([Text(h['question']?.toString().isNotEmpty==true?h['question'].toString():'Image analysis',style:const TextStyle(fontWeight:FontWeight.bold)),
       Text("${h['at']} · ${h['mode']}"),SelectableText((h['answer']??h['notice']).toString())])),
   ]);
-  Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
+  Future<void> openRoute(Map<String,dynamic> r) async{
+    if(r['requiresAccount']==true&&user==null){if(mounted)setState((){tab=5;info='Create an account and sign in to use this feature.';});return;}
+    final dest=r['destination'],input=r['input']?.toString()??'';
+    if(dest=='chat'&&input.isNotEmpty){
+      final c=await api.call('conversations',{'title':input.length>100?input.substring(0,100):input});
+      if(mounted)setState((){chat=c;chatImage=null;chatMime=null;message.text=input;chatConsent=false;tab=1;});await refresh();return;
+    }
+    if(!mounted)return;
+    setState((){
+      if(dest=='vision'){question.text=input;engine=r['engine']?.toString()??engine;consent=false;analysis=null;tab=0;}
+      else if(dest=='chat'){tab=1;}
+      else if(dest=='discover'){query.text=input;discovery=null;tab=2;}
+      else if(dest=='history'){tab=3;}
+      else if(dest=='assistant'){assistantGoal=input;assistantMode=r['planner']?.toString()??'local';tab=4;}
+      else if(dest=='community'){info='Community is currently available on the web client.';tab=6;}
+      else{tab=6;}
+    });
+  }
+  Widget home()=>MobileHome(key:ValueKey(user),api:api,username:user,onOpen:(r)=>run(()=>openRoute(r)),onSessionExpired:(){if(mounted)setState(reset);});
+  Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,initialGoal:assistantGoal,initialMode:assistantMode,onSessionExpired:(){if(mounted)setState(reset);});
   Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     heading('Settings'),panel([Text(user==null?'Local guest':'Signed in as $user'),
       if(user==null)...[field(username,'New username',max:32),field(password,'Password (12+ characters)',secret:true,max:128),
@@ -224,7 +245,8 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   @override
   Widget build(BuildContext context){
-    final pages=[vision,conversation,discover,historyPage,assistantPage,settings];
+    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home];
+    const navTabs=[6,0,1,2,5];
     return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
       body:SafeArea(child:Column(children:[
         if(busy)const LinearProgressIndicator(),
@@ -232,7 +254,7 @@ class _WorkspaceState extends State<Workspace> {
         if(info!=null)Padding(padding:const EdgeInsets.all(12),child:Text(info!)),
         Expanded(child:ListView(key:ValueKey(signed?tab:-1),padding:const EdgeInsets.all(16),children:[signed?pages[tab]():login()])),
       ])),
-      bottomNavigationBar:signed?NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,selectedIndex:tab,onDestinationSelected:busy?null:(i)=>setState(()=>tab=i),
-        destinations:const [NavigationDestination(icon:Icon(Icons.camera_alt_outlined),label:'Vision'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'Chat'),NavigationDestination(icon:Icon(Icons.explore_outlined),label:'Discover'),NavigationDestination(icon:Icon(Icons.history),label:'History'),NavigationDestination(icon:Icon(Icons.task_alt),label:'Assistant'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')]):null);
+      bottomNavigationBar:signed?NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,selectedIndex:navTabs.contains(tab)?navTabs.indexOf(tab):0,onDestinationSelected:busy?null:(i)=>setState(()=>tab=navTabs[i]),
+        destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.camera_alt_outlined),label:'Vision'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'Chat'),NavigationDestination(icon:Icon(Icons.explore_outlined),label:'Discover'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')]):null);
   }
 }

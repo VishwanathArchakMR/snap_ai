@@ -18,7 +18,7 @@ shutil.copy2(source / "pubspec.yaml", target / "pubspec.yaml")
 shutil.copy2(source / "analysis_options.yaml", target / "analysis_options.yaml")
 shutil.rmtree(target / "lib")
 (target / "lib").mkdir()
-for filename in ["main.dart", "snap_api.dart", "mobile_assistant.dart"]:
+for filename in ["main.dart", "snap_api.dart", "mobile_assistant.dart", "mobile_home.dart"]:
     shutil.copy2(source / "lib" / filename, target / "lib" / filename)
 shutil.rmtree(target / "test", ignore_errors=True)
 (target / "test").mkdir()
