@@ -7,8 +7,9 @@ export function capabilities(env){
 export function routeIntent(body,env,fail){
  if(typeof body.goal!=='string'||!body.goal.trim()||body.goal.length>500)fail(400,'Enter a request of 1–500 characters.');
  const goal=body.goal.trim(),q=goal.toLowerCase(),caps=capabilities(env),providers=providerCapabilities(env);
- const result=(destination,reason,extra={})=>({destination,reason,input:goal,method:'local-rules',requiresAccount:['chat','assistant','progress','community','library'].includes(destination),...extra});
+ const result=(destination,reason,extra={})=>({destination,reason,input:goal,method:'local-rules',requiresAccount:['chat','assistant','progress','community','library','learning'].includes(destination),...extra});
  if(/^(?:note|save note|tasks|create tasks|checklist|guide|find guide|search guides|word count|count words|search workspace|find notes|find tasks|calculate|calculator)\s*:|^task summary$/i.test(goal))return result('assistant','An explicit supported workspace command.',{planner:'local'});
+ if(/\b(flashcards|flashcard|spaced repetition|review cards|study deck|quiz myself)\b/.test(q))return result('learning','Review your private flashcards and study progress.');
  if(/\b(my documents|my notes document|document library|search documents|ask my documents|study material|study notes|knowledge library)\b/.test(q))return result('library','Search your private documents for source excerpts. Cloud answers require separate consent.');
  if(/\b(scan|photo|image|screenshot|picture|camera|ocr|extract text)\b/.test(q)){
   const text=/\b(ocr|extract text|read text|scan document|scan receipt)\b/.test(q);

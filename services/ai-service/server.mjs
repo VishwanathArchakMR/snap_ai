@@ -78,6 +78,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         if(!user)return json(403,{error:'Sign in to use private flashcards.'});
         const action=path.slice('/api/v1/learning/'.length);
         if(req.method==='GET'&&action==='cards')return json(200,{cards:accounts.learning.list(user.id)});
+        if(req.method==='GET'&&action==='stats')return json(200,accounts.learning.stats(user.id));
         if(req.method!=='POST'||!['add','delete','due','review'].includes(action))return json(404,{error:'Not found.'});
         const body=await readJson(req,16384);
         if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});

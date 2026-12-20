@@ -14,6 +14,7 @@ export function createLearning({read,write,fail,now=Date.now}){
   const card={id:randomBytes(16).toString('hex'),front,back,deck,createdAt:stamp(),dueAt:stamp(),intervalDays:0,reviews:0};
   user.cards.push(card);write(next);return structuredClone(card);
  }
+ function stats(u){const all=cards(read(),u),decks=[...new Set(all.map(c=>c.deck))].sort();return {total:all.length,due:all.filter(c=>Date.parse(c.dueAt)<=now()).length,reviews:all.reduce((n,c)=>n+c.reviews,0),decks:decks.map(deck=>{const cs=all.filter(c=>c.deck===deck);return {deck,total:cs.length,due:cs.filter(c=>Date.parse(c.dueAt)<=now()).length,reviewed:cs.filter(c=>c.reviews>0).length};})};}
  function list(u){return structuredClone(cards(read(),u));}
  function remove(u,id){lookup(read(),u,id);const next=structuredClone(read());owner(next,u).cards=cards(next,u).filter(c=>c.id!==id);write(next);return list(u);}
  function due(u,deck){if(deck!==undefined&&(typeof deck!=='string'||deck.length>60))fail(400,'Invalid deck.');return list(u).filter(c=>(!deck||c.deck===deck)&&Date.parse(c.dueAt)<=now()).sort((a,b)=>a.dueAt.localeCompare(b.dueAt)||a.id.localeCompare(b.id));}
@@ -26,5 +27,5 @@ export function createLearning({read,write,fail,now=Date.now}){
   card.intervalDays=Math.min(days,180);card.dueAt=new Date(now()+(days===0?10*60000:card.intervalDays*DAY)).toISOString();
   card.reviews++;card.lastReviewedAt=stamp();card.lastRating=b.rating;write(next);return structuredClone(card);
  }
- return {add,list,remove,due,review};
+ return {add,list,remove,due,review,stats};
 }
