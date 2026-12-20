@@ -99,6 +99,16 @@ jobs:
         run: docker compose -f deploy/pilot/compose.yaml logs --tail 100
       - if: always()
         run: docker compose -f deploy/pilot/compose.yaml down -v
+  document-extraction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python -m unittest discover -s services/ai-service/src -p 'test_document*.py' -v
   local-intelligence:
     runs-on: ubuntu-latest
     timeout-minutes: 12
