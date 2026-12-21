@@ -1,0 +1,31 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createStore} from '../src/accounts.mjs';import {createServer} from '../server.mjs';
+import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+const password='test-password-123456',newPassword='new-password-123456';
+test('invitations bind to username, expire, replace and are consumed atomically',()=>{
+ let now=0;const s=createStore({now:()=>now}),old=s.issueInvite('alice'),fresh=s.issueInvite('alice');
+ for(const [name,invite] of [['alice',old.code],['bobby',fresh.code]])assert.throws(()=>s.register(name,password,{requireInvite:true,invite}),e=>e.status===403);
+ const expired=s.issueInvite('carol');now+=86400000;
+ assert.throws(()=>s.register('carol',password,{requireInvite:true,invite:expired.code}),e=>e.status===403);
+ const code=s.issueInvite('alice').code,u=s.register('alice',password,{requireInvite:true,invite:code});
+ s.removeAccount(u.id);assert.throws(()=>s.register('alice',password,{requireInvite:true,invite:code}),e=>e.status===403);
+ const revoked=s.issueInvite('alice').code;s.revokeInvite('alice');assert.throws(()=>s.register('alice',password,{requireInvite:true,invite:revoked}),e=>e.status===403);
+});
+test('closed beta HTTP registration requires persisted invite; recovery rotates password and revokes sessions',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'snap-beta-invite-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const key='cd'.repeat(32),code='closed-beta-test-access-code-123456789',env={SNAP_RELEASE_MODE:'closed-beta',SNAP_STORAGE:'sqlite',SNAP_DATA_KEY:key,SNAP_ACCESS_CODE:code,SNAP_DISABLE_COMMUNITY:'1',SNAP_DISABLE_WELLNESS:'1'};
+ const seed=createStore({dir,storage:'sqlite',key});const invite=seed.issueInvite('alice').code;seed.close();
+ const s=createServer({env,dataDir:dir});await new Promise(r=>s.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>s.close(r)));
+ const base='http://127.0.0.1:'+s.address().port+'/api/v1/',post=(path,body,cookie='')=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',cookie},body:JSON.stringify(body)}),cookie=r=>r.headers.get('set-cookie').split(';')[0];
+ const guest=cookie(await post('login',{code}));
+ assert.equal((await post('account/register',{username:'alice',password},guest)).status,403);
+ assert.equal((await post('account/register',{username:'alice',password,invite},guest)).status,201);
+ const u=cookie(await post('account/login',{username:'alice',password})),other=cookie(await post('account/login',{username:'alice',password}));
+ const first=await (await post('account/recovery-code',{password,confirm:true},u)).json(),second=await (await post('account/recovery-code',{password,confirm:true},u)).json();
+ assert.equal((await post('account/recover',{username:'alice',recoveryCode:first.code,newPassword})).status,401);
+ const exported=await (await post('account/export',{password,confirm:true},u)).json();assert.ok(!JSON.stringify(exported).includes('recoveryDigest'));
+ assert.equal((await post('account/recover',{username:'alice',recoveryCode:second.code,newPassword})).status,200);
+ for(const c of [u,other])assert.equal((await fetch(base+'library/list',{headers:{cookie:c}})).status,401);
+ assert.equal((await post('account/recover',{username:'alice',recoveryCode:second.code,newPassword:password})).status,401);
+ assert.equal((await post('account/login',{username:'alice',password:newPassword})).status,200);
+});

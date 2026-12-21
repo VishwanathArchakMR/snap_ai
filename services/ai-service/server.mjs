@@ -55,6 +55,17 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
     try{
+      if(req.method==='POST'&&path==='/api/v1/account/recover'){
+        const body=await readJson(req,4096);
+        if(busy)return json(409,{error:'Wait for active analysis to finish.'});
+        if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
+        const recovered=accounts.recover(body.username,body.recoveryCode,body.newPassword);
+        if(!recovered){access.reject();return json(401,{error:'Invalid recovery credentials.'});}
+        access.logoutUser(recovered.id);
+        const old=access.session(req.headers.cookie);if(old)access.logout(old.id);
+        res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+        return json(200,{recovered:true});
+      }
       if(req.method==='POST'&&path==='/api/v1/account/login'){
         const body=await readJson(req,4096);
         if(!access.allowed())return json(429,{error:'Too many login attempts. Try later.'});
@@ -77,12 +88,16 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
-      if(req.method==='POST'&&['/api/v1/account/password','/api/v1/account/export'].includes(path)){
+      if(req.method==='POST'&&['/api/v1/account/password','/api/v1/account/export','/api/v1/account/recovery-code'].includes(path)){
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         const body=await readJson(req,4096);
         if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
         if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
         if(!accounts.authenticate(user.username,body.password)){access.reject();return json(401,{error:'Invalid password.'});}
+        if(path.endsWith('/recovery-code')){
+          if(body.confirm!==true)return json(400,{error:'Confirm replacing your recovery code.'});
+          return json(200,accounts.createRecovery(user.id));
+        }
         if(path.endsWith('/export')){
           if(body.confirm!==true)return json(400,{error:'Confirm exporting an unencrypted account copy.'});
           return json(200,accounts.exportAccount(user.id));
@@ -310,7 +325,11 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='POST'&&path==='/api/v1/account/register'){
         if(user)return json(409,{error:'Sign out before creating another account.'});
         const body=await readJson(req,4096);
-        const created=accounts.register(body.username,body.password);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        if(settings.mode==='closed-beta'&&!access.allowed())return json(429,{error:'Too many authentication attempts.'});
+        let created;
+        try{created=accounts.register(body.username,body.password,{requireInvite:settings.mode==='closed-beta',invite:body.invite});}
+        catch(e){if(e instanceof AccountError&&e.status===403)access.reject();throw e;}
         return json(201,{user:created});
       }
       if(path?.startsWith('/api/v1/conversations')||path==='/api/v1/account/delete'){

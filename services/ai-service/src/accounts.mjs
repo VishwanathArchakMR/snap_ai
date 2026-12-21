@@ -1,4 +1,4 @@
-import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
+import {randomBytes,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {community,removeCommunityAccount} from './community.mjs';
@@ -16,6 +16,9 @@ const normalize=value=>typeof value==='string'?value.trim().toLowerCase():'';
 const validUser=value=>/^[a-z0-9][a-z0-9_-]{2,31}$/.test(value);
 const validPassword=value=>typeof value==='string'&&value.length>=12&&value.length<=128;
 const derive=(password,salt)=>scryptSync(password,Buffer.from(salt,'hex'),64);
+const token=()=>randomBytes(32).toString('hex');
+const digest=value=>createHash('sha256').update(value).digest('hex');
+const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const dummySalt='00000000000000000000000000000000';
 export function createStore({dir,now=Date.now,storage='json',key}={}){
   if(!['json','sqlite'].includes(storage))throw Error('Unsupported SNAP_STORAGE.');
@@ -42,13 +45,27 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const lookup=(state,user)=>state.users.find(x=>x.id===user);
   const userFor=(user)=>lookup(state,user)||fail(404,'Account not found.');
   const conversationFor=(state,user,cid)=>lookup(state,user)?.conversations.find(x=>x.id===cid)||fail(404,'Conversation not found.');
-  function register(username,password){
+  function issueInvite(username){
+    username=normalize(username);
+    if(!validUser(username)||state.users.some(u=>u.username===username))fail(400,'Choose an available valid username.');
+    const next=structuredClone(state),code=token(),expires=now()+86400000;
+    next.invites=(next.invites||[]).filter(i=>i.expires>now()&&i.username!==username);
+    if(next.invites.length>=20)fail(409,'Pending invitation limit reached.');
+    next.invites.push({username,digest:digest(code),expires});commit(next);
+    return {username,code,expiresAt:new Date(expires).toISOString()};
+  }
+  function revokeInvite(username){
+    const next=structuredClone(state);next.invites=(next.invites||[]).filter(i=>i.username!==normalize(username));commit(next);
+  }
+  function register(username,password,{requireInvite=false,invite}={}){
     username=normalize(username);
     if(!validUser(username)||!validPassword(password))fail(400,'Use a 3–32 character username and a 12–128 character password.');
     if(state.users.length>=20)fail(409,'Local account limit reached.');
     if(state.users.some(x=>x.username===username))fail(409,'Username unavailable.');
+    const matched=requireInvite&&validToken(invite)?(state.invites||[]).find(i=>i.username===username&&i.expires>now()&&i.digest===digest(invite)):null;
+    if(requireInvite&&!matched)fail(403,'Valid unused invitation for this username required.');
     const salt=id(),u={id:id(),username,salt,passwordHash:derive(password,salt).toString('hex'),conversations:[]};
-    const next=structuredClone(state);next.users.push(u);commit(next);
+    const next=structuredClone(state);next.users.push(u);next.invites=(next.invites||[]).filter(i=>i.username!==username&&i.expires>now());commit(next);
     return {id:u.id,username:u.username};
   }
   function authenticate(username,password){
@@ -81,7 +98,15 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
   function changePassword(user,newPassword){
     userFor(user);if(!validPassword(newPassword))fail(400,'Use a 12–128 character password.');
-    const next=structuredClone(state),u=lookup(next,user);u.salt=id();u.passwordHash=derive(newPassword,u.salt).toString('hex');commit(next);
+    const next=structuredClone(state),u=lookup(next,user);u.salt=id();u.passwordHash=derive(newPassword,u.salt).toString('hex');delete u.recoveryDigest;commit(next);
+  }
+  function createRecovery(user){
+    userFor(user);const code=token(),next=structuredClone(state);lookup(next,user).recoveryDigest=digest(code);commit(next);return {code};
+  }
+  function recover(username,code,newPassword){
+    const u=state.users.find(x=>x.username===normalize(username));
+    if(!validToken(code)||!u?.recoveryDigest||!timingSafeEqual(Buffer.from(u.recoveryDigest,'hex'),Buffer.from(digest(code),'hex')))return null;
+    changePassword(u.id,newPassword);return {id:u.id,username:u.username};
   }
   function exportAccount(user){
     const u=userFor(user),social=state.community||{posts:[],messages:[],reports:[]};
@@ -94,5 +119,5 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const library=createLibrary({read:()=>state,write:commit,fail,now});
   const learning=createLearning({read:()=>state,write:commit,fail,now});
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
-  return {wellness,learning,library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  return {wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }
