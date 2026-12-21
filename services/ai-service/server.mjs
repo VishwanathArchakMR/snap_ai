@@ -29,7 +29,7 @@ async function readJson(req,limit){
 }
 export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit=30,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const access=createAccess({passcode,now,hourlyLimit});
-  const accounts=createStore({dir:dataDir,now,storage});
+  const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
   const metrics=telemetry({log,write:logWrite});
   let busy=false;
   const socialWrites=new Map();

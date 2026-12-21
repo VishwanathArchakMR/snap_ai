@@ -17,9 +17,10 @@ const validUser=value=>/^[a-z0-9][a-z0-9_-]{2,31}$/.test(value);
 const validPassword=value=>typeof value==='string'&&value.length>=12&&value.length<=128;
 const derive=(password,salt)=>scryptSync(password,Buffer.from(salt,'hex'),64);
 const dummySalt='00000000000000000000000000000000';
-export function createStore({dir,now=Date.now,storage='json'}={}){
+export function createStore({dir,now=Date.now,storage='json',key}={}){
   if(!['json','sqlite'].includes(storage))throw Error('Unsupported SNAP_STORAGE.');
-  const database=storage==='sqlite'?openSQLite(dir):null;
+  if(key&&storage!=='sqlite')throw Error('SNAP_DATA_KEY requires SQLite storage.');
+  const database=storage==='sqlite'?openSQLite(dir,{key}):null;
   if(!database&&dir&&existsSync(join(dir,SQLITE_FILE)))throw Error('SQLite store exists; use SNAP_STORAGE=sqlite to prevent stale JSON writes.');
   const path=dir?join(dir,'accounts.json'):null;
   let state={version:1,users:[]};
