@@ -31,3 +31,6 @@ BM25 search, local text extraction for PDF/DOCX, organization and private source
 
 ## Wellness milestone
 A private self-reported activity, sleep and meal journal with an optional user-selected daily activity goal and factual weekly summaries is available in the web and Android clients. The journal is not included in automatic conversation context, social sharing or the home overview. Clinical interpretation, food-image nutrition estimation and wearable integrations are not implemented.
+
+## Release readiness
+See [launch requirements](launch-readiness.md). The initial release target is a trusted closed beta, with mandatory encrypted storage and disabled social/wellness APIs. Public launch remains gated on operational, legal, security and device verification.

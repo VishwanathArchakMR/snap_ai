@@ -127,7 +127,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 15. Multi-provider cloud chat and vision, explicit provider consent and provenance (all five CI jobs passed).
 16. Private knowledge library and source-grounded answers (all five CI jobs passed).
 17. BM25 retrieval, private document import and organization, source-linked flashcards and spaced reviews (all six CI jobs passed).
-18. Private wellness journal, activity goals and weekly self-reported summaries in web and Android (CI pending).
+18. Private wellness journal, activity goals and weekly self-reported summaries in web and Android (all six CI jobs passed).
+19. Launch safeguards: encrypted SQLite, account security/export, offline moderation, backup verification and closed-beta configuration gate (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 
@@ -136,3 +137,7 @@ Web supports local PDF/DOCX text extraction and review; Android supports pasted/
 
 ### SNAP Health & Fitness
 Private activity and sleep minutes and meal notes, optional user-chosen activity goal, seven-day summaries and editable daily records. No clinical assessment, dietary prescription, automatic calorie calculation, wearable integration or external AI transmission. See [wellness guide](docs/wellness.md).
+
+## Launch readiness
+
+[Release requirements and operator runbook](docs/launch-readiness.md). Initial closed beta requires encrypted storage and disabled social/wellness APIs. Public launch is not supported by the current networking/authentication design. Configure secrets and verify deployment before inviting users.

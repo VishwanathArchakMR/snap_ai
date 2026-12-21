@@ -1,10 +1,10 @@
 import {randomBytes, createHash, timingSafeEqual} from 'node:crypto';
 const hash = value => createHash('sha256').update(value).digest();
-export function createAccess({passcode, now=Date.now, ttl=8*60*60*1000, hourlyLimit=30}={}) {
+export function createAccess({passcode, now=Date.now, ttl=8*60*60*1000, hourlyLimit=30,accountHourlyLimit=hourlyLimit}={}) {
   if(typeof passcode!=='string'||passcode.length<24) throw new Error('Local access code must contain at least 24 characters.');
   const expected=hash(passcode), sessions=new Map();
   let failures=[], calls=[];
-  const prune=()=>{const t=now();for(const [id,s] of sessions)if(s.expires<=t)sessions.delete(id);failures=failures.filter(x=>x>t-60000);calls=calls.filter(x=>x>t-3600000);};
+  const prune=()=>{const t=now();for(const [id,s] of sessions)if(s.expires<=t)sessions.delete(id);failures=failures.filter(x=>x>t-60000);calls=calls.filter(x=>x.at>t-3600000);};
   function issue(user=null) {
     prune();
     if(sessions.size>=10)return {status:429};
@@ -26,7 +26,7 @@ export function createAccess({passcode, now=Date.now, ttl=8*60*60*1000, hourlyLi
     const value=sessions.get(id);
     return value?{id,value}:null;
   }
-  function charge(){prune();if(calls.length>=hourlyLimit)return false;calls.push(now());return true;}
+  function charge(account='guest'){prune();if(calls.length>=hourlyLimit||calls.filter(c=>c.account===account).length>=accountHourlyLimit)return false;calls.push({account,at:now()});return true;}
   function remember(s,result,question){s.history.unshift({id:randomBytes(12).toString('hex'),at:new Date(now()).toISOString(),mode:result.mode,metadata:result.metadata,answer:result.answer?.slice(0,8000)??null,question:question.slice(0,500),notice:result.notice});s.history.length=Math.min(s.history.length,20);}
   return {login,issue,allowed,reject,session,charge,remember,logout:id=>sessions.delete(id),logoutUser:user=>{for(const [id,s] of sessions)if(s.user?.id===user)sessions.delete(id);}};
 }

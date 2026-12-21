@@ -84,6 +84,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      # Public, synthetic CI-only key; never use for actual account data.
+      SNAP_DATA_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
       SNAP_ACCESS_CODE: ci-container-test-code-123456789
       OPENAI_API_KEY: ""
       COMPOSE_PROJECT_NAME: snap-ci

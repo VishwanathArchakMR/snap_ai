@@ -1,0 +1,60 @@
+# Launch requirements and release gate
+
+## Release decision
+
+SNAP.AI is a single-host private pilot, not yet a public service. The first release target is a small, trusted closed beta, not unrestricted signups or an app-store launch. Maximum 20 persistent accounts and 10 simultaneous sessions remain. Do not expose the HTTP ports to the internet. The native Android client still uses local ADB forwarding.
+
+## Implemented release controls
+
+- Optional AES-256-GCM authenticated encryption of the SQLite state payload, random nonce per write, fail-closed missing/wrong key. SQLite metadata is not encrypted; process memory, exports, earlier plaintext data and backups remain separate risks.
+- Offline migration/backup to a new encrypted SQLite directory, re-open and compare state, separate restore test. Never migrate in place. Source must be stopped; preserve keys separately. A copy is not a scheduled backup service.
+- Password rotation with current-password verification, all account sessions revoked, account export with password and explicit unencrypted-copy confirmation. Web export includes own profile, stored private data, authored posts and sent messages, not received messages or security credentials. Existing account deletion remains available. Exports may contain conversation content and sensitive details; protect them.
+- Offline moderation queue and remove/dismiss operations for reported content. Operator-only CLI, not reachable through a member API. Dismiss keeps reporter's hide preference. Review outputs include reported text; do not publish/log them. Operator should handle reports promptly; no staffed service exists.
+- Emergency API feature switches for social and wellness. Rolling global and per-account analysis-attempt caps, reset at process restart; these are request limits, not dollar-denominated billing controls.
+- Closed-beta configuration gate refuses unsupported public mode and requires SQLite, data key, explicit access code, and disabled social/wellness APIs. Does not enable public networking.
+
+## Safe local beta configuration
+
+Use a fresh protected volume or offline migrate existing data. Generate two independent random secrets locally with a trusted cryptographic generator; do not paste them into chat or commit them. In the ignored deploy/pilot/.env set SNAP_ACCESS_CODE (at least 32 characters), SNAP_DATA_KEY (64 hex characters), SNAP_RELEASE_MODE=closed-beta, SNAP_DISABLE_COMMUNITY=1, SNAP_DISABLE_WELLNESS=1, SNAP_HOURLY_LIMIT=30, SNAP_ACCOUNT_HOURLY_LIMIT=5. Configure only the desired AI providers. The backend remains loopback-only and web is published on host loopback. Run the existing private Compose stack. A remote trusted tester may use a separately managed SSH tunnel; never distribute the shared code publicly.
+
+### Backup and restore
+
+Stop the application before copying or migrating. Use the host CLI, from repository root, with SNAP_DATA_KEY set in a protected environment and SNAP_SOURCE_DATA_KEY set only if source is encrypted:
+
+```sh
+node services/ai-service/tool/migrate-encrypted.mjs /protected/stopped-source /protected/new-encrypted-backup
+```
+
+To restore or rotate the key, run the same command with backup as source, correct source key and a fresh destination/key. Test the restored application on an isolated host/volume before changing the live data directory. Do not delete the old store or backup until verification; historical plaintext copies require separate secure handling. This CLI works with directories accessible on the host; for a stopped Docker volume copy it into a protected host directory first. Losing the encryption key means losing access to encrypted data. No automatic key recovery.
+
+### Moderation
+
+Stop the writer first. In a protected terminal with SNAP_DATA_DIR, SNAP_STORAGE and SNAP_DATA_KEY set for the actual store:
+```sh
+node services/ai-service/tool/moderation.mjs queue
+node services/ai-service/tool/moderation.mjs review REPORT_ID dismiss
+node services/ai-service/tool/moderation.mjs review REPORT_ID remove
+```
+Use only one decision per report. Restart after review. Keep queue content private. For the initial closed beta the social API stays disabled.
+
+## Remaining acceptance checklist (do not mark passed without evidence)
+
+| Area | Before public launch | Current state |
+| --- | --- | --- |
+| Authentication | Verified email, recovery, per-IP and account throttling, secure HTTPS cookies, abuse protection | local accounts, password change, global login throttle only |
+| Hosting | domain, TLS termination, public-safe proxy, network isolation, secrets vault, environment separation, incident response | loopback-only Docker; public exposure unsupported |
+| Persistence | normalized schema, concurrency, migration rollback, scheduled encrypted backups, retention and restore drills | single encrypted state row, offline verified copy; operator drill required |
+| Privacy | privacy notice, terms, consent/age policy, data inventory, jurisdiction-specific review, support and deletion SLA | local controls; legal text not approved |
+| Social | staffed report review, abuse controls, appeals, moderation, privacy/age protections | offline review, kill switch; groups/challenges/achievements deferred |
+| Wellness | reviewed safety policy, consent, encryption, no diagnosis, device data safeguards | self-reported journal; disabled in closed beta |
+| AI | live test each configured provider, latency/error budgets, provider retention disclosure, rate/cost budgets, groundedness/safety evaluations | mocked provider contracts; rolling attempt limits only |
+| Documents | sandbox untrusted parsers, Android file import, scanned PDF OCR, retrieval benchmarks | trusted local files, lexical BM25 only |
+| Mobile | HTTPS production endpoint, physical-device QA, accessibility, release signing, store submission | debug APK and emulator-independent API tests only |
+| Web | browser/device QA, accessibility, dependency lockfile/security review, performance testing | Next production build and API integration tests |
+| Business | billing, subscription cancellation/refunds, tax compliance and monitoring | no payment integration |
+| Automation | connector scopes, explicit user approvals, idempotency, audit, revocation, n8n/notifications | bounded local tools only |
+| Growth | semantic search, personalized recommendations, internationalization, iOS, capacity benchmarks | deferred until core release verified |
+
+## Operator sign-off
+
+Before inviting even trusted beta testers: verify the exact release commit CI, configure encrypted storage, restore a backup with the real deployment key in an isolated environment, verify chosen provider live without real user content, test login/logout/password change/export/deletion on real devices, document support and incident contacts, review consent/privacy language, keep optional risky features disabled, and set a small invite cap. No public deployment, signed release, live provider test, legal approval or real-device test has been performed by this code change.
