@@ -47,6 +47,8 @@ services:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
   web:
+    environment:
+      SNAP_WEB_HTTPS_ORIGIN: "${SNAP_WEB_HTTPS_ORIGIN:-}"
     build:
       context: ../..
       dockerfile: deploy/pilot/web.Dockerfile

@@ -56,4 +56,21 @@ try{
  assert.equal((await post('logout',{},account)).status,200);
  assert.equal((await fetch(api+'history',{headers:{cookie:account}})).status,401);
  console.log('Next.js proxy integration passed');
+
+ // Simulate the trusted TLS gateway at the HTTP upstream. This verifies
+ // exact host/origin policy and cookies, not certificate issuance or TLS itself.
+ const secureRoot='http://127.0.0.1:3001',httpsOrigin='https://beta.example.invalid';
+ start(['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3001'],{SNAP_WEB_HTTPS_ORIGIN:httpsOrigin});
+ await wait(secureRoot+'/bridge/health');
+ const gateway=(origin,host='beta.example.invalid')=>fetch(secureRoot+'/bridge/api/v1/login',{method:'POST',headers:{host,'content-type':'application/json',...(origin?{origin}:{})},body:JSON.stringify({code})});
+ assert.equal((await gateway('https://evil.example')).status,403);
+ assert.equal((await gateway(undefined)).status,403);
+ assert.equal((await gateway(httpsOrigin,'evil.example')).status,403);
+ assert.equal((await gateway(httpsOrigin,'127.0.0.1:3001')).status,403);
+ const secureLogin=await gateway(httpsOrigin);assert.equal(secureLogin.status,200);
+ assert.match(secureLogin.headers.get('set-cookie'),/; Secure(?:;|$)/i);
+ assert.match(secureLogin.headers.get('set-cookie'),/HttpOnly/i);
+ const secureCookie=secureLogin.headers.get('set-cookie').split(';')[0];
+ const secureLogout=await fetch(secureRoot+'/bridge/api/v1/logout',{method:'POST',headers:{host:'beta.example.invalid',origin:httpsOrigin,cookie:secureCookie,'content-type':'application/json'},body:'{}'});
+ assert.equal(secureLogout.status,200);assert.match(secureLogout.headers.get('set-cookie'),/; Secure(?:;|$)/i);
 }finally{await Promise.all(children.map(c=>new Promise(resolve=>{if(c.exitCode!==null||c.signalCode!==null)return resolve();c.once('exit',resolve);c.kill();})));await rm(dir,{recursive:true,force:true});}
