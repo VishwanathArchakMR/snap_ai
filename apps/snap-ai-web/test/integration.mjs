@@ -32,6 +32,10 @@ try{
  const createdGoal=await (await post('progress/create',{title:'Daily reading',category:'learning'},account)).json();
  assert.equal((await post('progress/check-in',{id:createdGoal.goals[0].id,date:createdGoal.today,done:true},account)).status,200);
  const hub=await (await fetch(api+'hub/overview',{headers:{cookie:account}})).json();assert.equal(hub.progress.completedToday,1);
+ const wellness=await (await fetch(api+'wellness/journal',{headers:{cookie:account}})).json();
+ assert.equal((await post('wellness/save',{date:wellness.today,activityMinutes:30,sleepMinutes:null,mealNote:'Private meal',revision:0,save:true},account)).status,200);
+ const journal=await (await fetch(api+'wellness/journal',{headers:{cookie:account}})).json();assert.equal(journal.summary.activityMinutes,30);assert.equal(journal.summary.averageSleepMinutes,null);
+ assert.equal((await post('wellness/clear',{confirm:true},account)).status,200);
  const plan=await (await post('assistant/plan',{goal:'Tasks: Web integration task; Review result',mode:'local'},account)).json();
  assert.equal(plan.steps.length,2);
  assert.equal((await post('assistant/execute',{id:plan.id,approve:false},account)).status,400);
