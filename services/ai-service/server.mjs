@@ -91,6 +91,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         return json(200,{changed:true});
       }
       if(path?.startsWith('/api/v1/wellness/')){
+        if(env.SNAP_DISABLE_WELLNESS==='1')return json(503,{error:'Wellness is temporarily disabled by the operator.'});
         if(!user)return json(403,{error:'Sign in to use your private wellness journal.'});
         const action=path.slice('/api/v1/wellness/'.length);
         if(req.method==='GET'&&action==='journal')return json(200,accounts.wellness.snapshot(user.id));
@@ -268,6 +269,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         return json(201,accounts.createConversation(user.id,body.title,e.evidence));
       }
       if(path?.startsWith('/api/v1/community/')){
+        if(env.SNAP_DISABLE_COMMUNITY==='1')return json(503,{error:'Community is temporarily disabled by the operator.'});
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         const action=path.slice('/api/v1/community/'.length);
         if(req.method==='GET'&&action==='settings')return json(200,accounts.social.settings(user.id));
@@ -316,6 +318,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         }
         if(req.method==='POST'&&path==='/api/v1/account/delete'){
           const body=await readJson(req,4096);
+          if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
           if(busy)return json(409,{error:'Wait for active analysis to finish.'});
           if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
           if(!accounts.authenticate(user.username,body.password)){access.reject();return json(401,{error:'Invalid password.'});}

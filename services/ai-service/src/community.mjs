@@ -69,7 +69,30 @@ export function community({read,write,fail,now}){
    return {ok:true};
   });
  }
- return {settings,update,snapshot,perform};
+ // Operator-only functions, never exposed through the member HTTP API.
+ function moderationQueue(){
+  const d=data(read());
+  return d.reports.filter(r=>!r.reviewedAt).map(r=>{
+   const item=(r.kind==='post'?d.posts:d.messages).find(x=>x.id===r.target);
+   return {id:r.id,kind:r.kind,reason:r.reason,at:r.at,target:r.target,text:item?.text??null};
+  });
+ }
+ function moderate(reportId,decision){
+  if(!['dismiss','remove'].includes(decision))fail(400,'Choose dismiss or remove.');
+  return mutate((s,d)=>{
+   const r=d.reports.find(x=>x.id===reportId&&!x.reviewedAt);
+   if(!r)fail(404,'Pending report not found.');
+   if(decision==='remove'){
+    if(r.kind==='post')d.posts=d.posts.filter(p=>p.id!==r.target);
+    else d.messages=d.messages.filter(m=>m.id!==r.target);
+    // No text or user identifiers in the moderation action record.
+    d.reports=d.reports.filter(x=>x.target!==r.target);
+   }else{r.reviewedAt=stamp();}
+   d.moderationActions=[...(d.moderationActions||[]),{id:id(),decision,at:stamp()}].slice(-500);
+   return {ok:true,decision};
+  });
+ }
+ return {settings,update,snapshot,perform,moderationQueue,moderate};
 }
 export function removeCommunityAccount(s,u){
  if(!s.community)return;

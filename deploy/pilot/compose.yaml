@@ -8,6 +8,8 @@ services:
     restart: unless-stopped
     environment:
       SNAP_DOCUMENT_PYTHON: "${SNAP_DOCUMENT_PYTHON:-/usr/bin/python3}"
+      SNAP_DISABLE_COMMUNITY: "${SNAP_DISABLE_COMMUNITY:-0}"
+      SNAP_DISABLE_WELLNESS: "${SNAP_DISABLE_WELLNESS:-0}"
       SNAP_DATA_KEY: "${SNAP_DATA_KEY:-}"
       SNAP_ACCESS_CODE: "${SNAP_ACCESS_CODE:?Set a private access code of at least 24 characters}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"

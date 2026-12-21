@@ -4,6 +4,7 @@ WORKDIR /app
 ENV NODE_ENV=production SNAP_STORAGE=sqlite SNAP_DATA_DIR=/data SNAP_LOG_JSON=1 PORT=8002
 COPY --chown=node:node services/ai-service/server.mjs ./services/ai-service/server.mjs
 COPY --chown=node:node services/ai-service/src/ ./services/ai-service/src/
+COPY --chown=node:node services/ai-service/tool/ ./services/ai-service/tool/
 COPY --chown=node:node apps/snap-ai-web/mvp/ ./apps/snap-ai-web/mvp/
 COPY --chown=node:node ai-ml/knowledge-base/databases/context/pilot-guides.json ./ai-ml/knowledge-base/databases/context/pilot-guides.json
 RUN mkdir -p /data && chown node:node /data && chmod 700 /data
