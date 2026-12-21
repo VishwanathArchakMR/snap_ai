@@ -54,6 +54,12 @@ Future<void> main() async {
   check((await api.call('learning/stats'))['reviews']==1,'review persisted');
   await api.call('library/delete',{'id':document['id']});
   check((await api.call('learning/cards'))['cards'].isEmpty,'source deletion removes derived card');
+  final wellness=await api.call('wellness/journal');
+  final savedWellness=await api.call('wellness/save',{'date':wellness['today'],'activityMinutes':25,'sleepMinutes':null,'mealNote':'Private test note','revision':0,'save':true});
+  check(savedWellness['summary']['activityMinutes']==25,'wellness activity');
+  check(savedWellness['summary']['averageSleepMinutes']==null,'missing sleep not treated as zero');
+  await api.call('wellness/clear',{'confirm':true});
+  check((await api.call('wellness/journal'))['days'].isEmpty,'wellness deletion');
   await api.call('logout',{});check(!api.hasSession,'logout cookie');
   print('Mobile Dart client integration passed');
  }finally{api.close();}

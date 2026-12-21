@@ -28,3 +28,6 @@ Private text library, exact lexical retrieval and reviewed excerpt synthesis con
 
 ## Learning milestone
 BM25 search, local text extraction for PDF/DOCX, organization and private source-linked flashcards connect saved knowledge to active recall. Web and Android share persisted review state and progress. Native Android binary file selection, semantic embeddings and independently evaluated learning outcomes remain future work.
+
+## Wellness milestone
+A private self-reported activity, sleep and meal journal with an optional user-selected daily activity goal and factual weekly summaries is available in the web and Android clients. The journal is not included in automatic conversation context, social sharing or the home overview. Clinical interpretation, food-image nutrition estimation and wearable integrations are not implemented.

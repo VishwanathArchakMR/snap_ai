@@ -8,6 +8,7 @@ import 'mobile_home.dart';
 import 'mobile_community.dart';
 import 'mobile_library.dart';
 import 'mobile_learning.dart';
+import 'mobile_wellness.dart';
 
 void main() => runApp(SnapApp(api: SnapApi()));
 
@@ -247,10 +248,12 @@ class _WorkspaceState extends State<Workspace> {
       else if(dest=='community'){tab=7;}
       else if(dest=='library'){libraryQuery=input;tab=8;}
       else if(dest=='learning'){tab=9;}
+      else if(dest=='wellness'){tab=10;}
       else{tab=6;}
     });
   }
   Widget home()=>MobileHome(key:ValueKey(user),api:api,username:user,onOpen:(r)=>run(()=>openRoute(r)),onSessionExpired:(){if(mounted)setState(reset);});
+  Widget wellnessPage()=>user==null?panel([heading('Health & Fitness'),const Text('Sign into an account first.')]):MobileWellness(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget learningPage()=>user==null?panel([heading('Learning'),const Text('Sign into an account first.')]):MobileLearning(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
   Widget libraryPage()=>user==null?panel([heading('Knowledge'),const Text('Sign into an account first.')]):MobileLibrary(key:ValueKey(user),api:api,initialQuery:libraryQuery,providers:providers,onSessionExpired:(){if(mounted)setState(reset);});
   Widget communityPage()=>user==null?panel([heading('Community'),const Text('Sign into an account first.')]):MobileCommunity(key:ValueKey(user),api:api,onSessionExpired:(){if(mounted)setState(reset);});
@@ -268,7 +271,7 @@ class _WorkspaceState extends State<Workspace> {
   ]);
   @override
   Widget build(BuildContext context){
-    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage,libraryPage,learningPage];
+    final pages=[vision,conversation,discover,historyPage,assistantPage,settings,home,communityPage,libraryPage,learningPage,wellnessPage];
     const navTabs=[6,0,1,2,5];
     return Scaffold(appBar:AppBar(title:const Text('SNAP.AI'),bottom:PreferredSize(preferredSize:const Size.fromHeight(24),child:Padding(padding:const EdgeInsets.only(bottom:6),child:Text(health)))),
       body:SafeArea(child:Column(children:[

@@ -45,6 +45,8 @@ for(let i=0;i<pdfObjects.length;i++){offsets.push(pdf.length);pdf+=(i+1)+' 0 obj
 const xref=pdf.length;pdf+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
 const extracted=await (await post('library/extract',{file:Buffer.from(pdf).toString('base64'),format:'pdf',localProcess:true},account)).json();assert.match(extracted.text,/SNAP DOCUMENT/);
 assert.equal((await post('library/save-extraction',{extractionId:extracted.extractionId,title:'Extracted PDF',save:true},account)).status,201);
+const wellness=await (await get('wellness/journal',account)).json();
+assert.equal((await post('wellness/save',{date:wellness.today,activityMinutes:24,sleepMinutes:null,mealNote:'Private container journal',revision:0,save:true},account)).status,200);
 compose('stop','web','backend');
 compose('up','-d','--force-recreate','--wait');
 await wait();
@@ -57,6 +59,8 @@ const progress=await (await get('progress/goals',fresh)).json();assert.equal(pro
 const source=await (await post('library/search',{query:'TCP reliable'},fresh)).json();assert.equal(source.results[0].documentId,document.id);
 const study=await (await get('learning/stats',fresh)).json();assert.equal(study.reviews,1);assert.equal(study.total,1);
 const extractedDocs=await (await get('library/list',fresh)).json();assert.ok(extractedDocs.documents.some(d=>d.title==='Extracted PDF'&&d.source==='pdf'));
+const persistedWellness=await (await get('wellness/journal',fresh)).json();assert.equal(persistedWellness.days.find(x=>x.date===wellness.today).activityMinutes,24);assert.equal(persistedWellness.days.find(x=>x.date===wellness.today).sleepMinutes,null);
+assert.equal((await post('wellness/clear',{confirm:true},fresh)).status,200);
 const metrics=JSON.parse(compose('exec','-T','backend','node','-e',"fetch('http://127.0.0.1:8002/metrics').then(r=>r.text()).then(console.log)"));
 assert.ok(metrics.groups['access:2xx'].count>=1);
 console.log('Container startup, isolation, restart, persistence and metrics checks passed.');
