@@ -74,6 +74,22 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
+      if(req.method==='POST'&&['/api/v1/account/password','/api/v1/account/export'].includes(path)){
+        if(!user)return json(403,{error:'Sign in to a persistent account first.'});
+        const body=await readJson(req,4096);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
+        if(!accounts.authenticate(user.username,body.password)){access.reject();return json(401,{error:'Invalid password.'});}
+        if(path.endsWith('/export')){
+          if(body.confirm!==true)return json(400,{error:'Confirm exporting an unencrypted account copy.'});
+          return json(200,accounts.exportAccount(user.id));
+        }
+        if(busy)return json(409,{error:'Wait for active analysis to finish.'});
+        if(body.password===body.newPassword)return json(400,{error:'Choose a different password.'});
+        accounts.changePassword(user.id,body.newPassword);access.logoutUser(user.id);
+        res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+        return json(200,{changed:true});
+      }
       if(path?.startsWith('/api/v1/wellness/')){
         if(!user)return json(403,{error:'Sign in to use your private wellness journal.'});
         const action=path.slice('/api/v1/wellness/'.length);

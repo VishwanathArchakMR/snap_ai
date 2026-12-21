@@ -79,6 +79,14 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   function remove(user,cid){conversationFor(state,user,cid);const next=structuredClone(state),u=lookup(next,user);u.conversations=u.conversations.filter(c=>c.id!==cid);commit(next);}
   function getPreferences(user){return structuredClone(userFor(user).preferences||{categories:[]});}
   function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
+  function changePassword(user,newPassword){
+    userFor(user);if(!validPassword(newPassword))fail(400,'Use a 12–128 character password.');
+    const next=structuredClone(state),u=lookup(next,user);u.salt=id();u.passwordHash=derive(newPassword,u.salt).toString('hex');commit(next);
+  }
+  function exportAccount(user){
+    const u=userFor(user),social=state.community||{posts:[],messages:[],reports:[]};
+    return structuredClone({version:1,exportedAt:new Date(now()).toISOString(),username:u.username,preferences:u.preferences||{categories:[]},conversations:u.conversations,assistant:u.assistant||{notes:[],tasks:[],receipts:[]},progress:u.progress||[],documents:u.documents||[],cards:u.cards||[],wellness:u.wellness||null,community:{profile:u.social||null,posts:social.posts.filter(p=>p.author===user).map(({id,text,at})=>({id,text,at})),sentMessages:social.messages.filter(m=>m.from===user).map(({id,to,text,at})=>({id,to,text,at}))}});
+  }
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});
   const assistant=createAssistant({read:()=>state,write:commit,fail,now});
@@ -86,5 +94,5 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const library=createLibrary({read:()=>state,write:commit,fail,now});
   const learning=createLearning({read:()=>state,write:commit,fail,now});
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
-  return {wellness,learning,library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  return {wellness,learning,library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }

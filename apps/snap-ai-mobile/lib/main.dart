@@ -265,7 +265,16 @@ class _WorkspaceState extends State<Workspace> {
       else ...[heading('Preferred categories'),...categories.map((c)=>toggle(c,preferences.contains(c),(v){if(v){preferences.add(c);}else{preferences.remove(c);}})),
         button('Save preferences',() async {await api.call('preferences',{'categories':preferences.toList()});if(mounted)setState(()=>info='Preferences saved locally.');}),
         field(password,'Confirm password to delete account',secret:true,max:128),
-        button('Delete account',() async {if(!await confirm('Delete your account and saved conversations?'))return;try{await api.call('account/delete',{'password':password.text});if(mounted)setState(reset);}finally{if(mounted)password.clear();}})],
+        button('Change password',() async {
+          final next=TextEditingController();
+          try{
+            final accepted=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Change password'),content:TextField(controller:next,obscureText:true,maxLength:128,decoration:const InputDecoration(labelText:'New password (12+ characters)')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Change and sign out everywhere'))]));
+            if(!mounted||accepted!=true)return;
+            await api.call('account/password',{'password':password.text,'newPassword':next.text});api.clearSession();if(mounted)setState(reset);
+          }finally{next.dispose();if(mounted)password.clear();}
+        }),
+        const Text('To export your account, use the web Settings screen. Enter your current password before changing it.'),
+        button('Delete account',() async {if(!await confirm('Delete your account and all active saved data? Backups may retain copies.'))return;try{await api.call('account/delete',{'password':password.text});if(mounted)setState(reset);}finally{if(mounted)password.clear();}})],
       button('Sign out',() async {await api.call('logout',{});if(mounted)setState(reset);}),
     ]),const Text('The app does not intentionally persist image bytes or session tokens. Camera/gallery plugins may create temporary cached files. Saved conversations and preferences are unencrypted local backend data. External AI requires consent.'),
   ]);
