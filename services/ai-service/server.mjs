@@ -48,7 +48,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     if(req.headers.origin&&req.headers.origin!=='http://'+host)return json(403,{error:'Cross-origin request rejected.'});
     if(req.headers['sec-fetch-site']==='cross-site')return json(403,{error:'Cross-site request rejected.'});
     const path=req.url?.split('?')[0];
-    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
+    if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
     if(req.method==='GET'&&path==='/metrics')return json(200,metrics.snapshot());
     if(req.method==='GET'&&assets.has(path)){

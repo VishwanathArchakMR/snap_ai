@@ -36,9 +36,10 @@ class _WorkspaceState extends State<Workspace> {
   final code = TextEditingController(), username = TextEditingController(),
     password = TextEditingController(), question = TextEditingController(),
     query = TextEditingController(), title = TextEditingController(),
-    message = TextEditingController();
+    message = TextEditingController(), invitation = TextEditingController(), recovery = TextEditingController(), replacement = TextEditingController();
   final picker = ImagePicker();
   static const categories = ['technology','learning','food','shopping','everyday'];
+  bool inviteRequired=false,recovering=false;
   bool busy=false, signed=false, consent=false, remember=false, chatConsent=false;
   int tab=6;
   String assistantGoal='',assistantMode='local',libraryQuery='';
@@ -57,18 +58,18 @@ class _WorkspaceState extends State<Workspace> {
   Future<void> checkHealth() async {
     try {
       final d=await api.request('health');
-      if(mounted)setState((){providers=d['providers'] as List? ?? [];health=providers.any((p)=>p['chat']==true||p['vision']==true)?'AI providers configured':'Local mode';});
+      if(mounted)setState((){providers=d['providers'] as List? ?? [];inviteRequired=d['inviteRequired']==true;health=providers.any((p)=>p['chat']==true||p['vision']==true)?'AI providers configured':'Local mode';});
     } catch (_) {if(mounted)setState(()=>health='Backend offline');}
   }
   @override
   void dispose(){
-    for(final c in [code,username,password,question,query,title,message]){c.dispose();}
+    for(final c in [code,username,password,question,query,title,message,invitation,recovery,replacement]){c.dispose();}
     api.close();super.dispose();
   }
   void reset(){
-    api.clearSession();signed=false;user=null;tab=6;libraryQuery='';assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
+    api.clearSession();signed=false;recovering=false;user=null;tab=6;libraryQuery='';assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
     image=null;mime=null;chatImage=null;chatMime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
-    for(final c in [code,username,password,question,query,title,message]){c.clear();}
+    for(final c in [code,username,password,question,query,title,message,invitation,recovery,replacement]){c.clear();}
   }
   Future<void> run(Future<void> Function() action) async {
     if(busy)return;
@@ -165,7 +166,8 @@ class _WorkspaceState extends State<Workspace> {
     panel([heading('Unlock workspace'),field(code,'Terminal access code',secret:true,max:256),
       button('Unlock',()=>signIn(false))]),
     panel([heading('Sign in to saved conversations'),field(username,'Username',max:32),field(password,'Password',secret:true,max:128),
-      button('Sign in',()=>signIn(true))]),button('Check connection',checkHealth),
+      button('Sign in',()=>signIn(true)),TextButton(onPressed:busy?null:()=>setState((){recovering=!recovering;recovery.clear();replacement.clear();}),child:const Text('Forgot password?'))]),
+    if(recovering)panel([heading('Recover account'),const Text('Enter your username above. Use your saved one-time recovery code; email recovery is not available.'),field(recovery,'Recovery code',secret:true,max:64),field(replacement,'New password',secret:true,max:128),button('Recover account',() async{try{await api.call('account/recover',{'username':username.text,'recoveryCode':recovery.text,'newPassword':replacement.text});if(mounted)setState((){reset();info='Password recovered. Sign in again.';});}finally{if(mounted){recovery.clear();replacement.clear();}}})]),button('Check connection',checkHealth),
   ]);
   Widget providerPicker(String selected,bool vision,ValueChanged<String> change)=>DropdownButtonFormField<String>(
     initialValue:selected,isExpanded:true,decoration:const InputDecoration(labelText:'AI provider'),
@@ -260,8 +262,8 @@ class _WorkspaceState extends State<Workspace> {
   Widget assistantPage()=>user==null?panel([heading('Task assistant'),const Text('Sign into an account to use the assistant.')]):MobileAssistant(key:ValueKey(user),api:api,initialGoal:assistantGoal,initialMode:assistantMode,onSessionExpired:(){if(mounted)setState(reset);});
   Widget settings()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     heading('Settings'),panel([Text(user==null?'Local guest':'Signed in as $user'),
-      if(user==null)...[field(username,'New username',max:32),field(password,'Password (12+ characters)',secret:true,max:128),
-        button('Create account',() async {try{await api.call('account/register',{'username':username.text,'password':password.text});if(mounted)setState(()=>info='Account created. Sign out, then sign in.');}finally{if(mounted)password.clear();}})]
+      if(user==null)...[field(username,'New username',max:32),field(password,'Password (12+ characters)',secret:true,max:128),if(inviteRequired)field(invitation,'Single-use beta invitation',secret:true,max:64),
+        button('Create account',() async {try{await api.call('account/register',{'username':username.text,'password':password.text,'invite':invitation.text});if(mounted){invitation.clear();setState(()=>info='Account created. Sign out, then sign in.');}}finally{if(mounted)password.clear();}})]
       else ...[heading('Preferred categories'),...categories.map((c)=>toggle(c,preferences.contains(c),(v){if(v){preferences.add(c);}else{preferences.remove(c);}})),
         button('Save preferences',() async {await api.call('preferences',{'categories':preferences.toList()});if(mounted)setState(()=>info='Preferences saved locally.');}),
         field(password,'Confirm password to delete account',secret:true,max:128),
@@ -273,6 +275,7 @@ class _WorkspaceState extends State<Workspace> {
             await api.call('account/password',{'password':password.text,'newPassword':next.text});api.clearSession();if(mounted)setState(reset);
           }finally{next.dispose();if(mounted)password.clear();}
         }),
+        button('Generate recovery code',() async{if(!await confirm('Replace your existing recovery code?'))return;try{final d=await api.call('account/recovery-code',{'password':password.text,'confirm':true});if(!mounted)return;await showDialog<void>(context:context,builder:(c)=>AlertDialog(title:const Text('Save your one-time recovery code'),content:SelectableText(d['code'].toString()),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text('Close'))]));}finally{if(mounted)password.clear();}}),
         const Text('To export your account, use the web Settings screen. Enter your current password before changing it.'),
         button('Delete account',() async {if(!await confirm('Delete your account and all active saved data? Backups may retain copies.'))return;try{await api.call('account/delete',{'password':password.text});if(mounted)setState(reset);}finally{if(mounted)password.clear();}})],
       button('Sign out',() async {await api.call('logout',{});if(mounted)setState(reset);}),

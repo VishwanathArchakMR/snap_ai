@@ -19,6 +19,7 @@ try{
  assert.equal((await post('account/register',{username:'integration',password:'test-password-123456'},cookie)).status,201);
  const login=await post('account/login',{username:'integration',password:'test-password-123456'},cookie);assert.equal(login.status,200);const account=login.headers.get('set-cookie').split(';')[0];
  assert.equal((await post('conversations',{title:'Test chat'},account)).status,201);
+ const recovery=await (await post('account/recovery-code',{password:'test-password-123456',confirm:true},account)).json();assert.match(recovery.code,/^[a-f0-9]{64}$/);
  assert.equal((await post('preferences',{categories:['technology']},account)).status,200);
  assert.equal((await post('community/settings',{enabled:true,name:'Integration',bio:''},account)).status,200);
  assert.equal((await post('community/post',{text:'Hello community'},account)).status,200);

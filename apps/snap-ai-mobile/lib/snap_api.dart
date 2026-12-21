@@ -62,7 +62,7 @@ class SnapApi {
         return data;
       }
       if (res.statusCode == 401 &&
-          !['api/v1/login','api/v1/account/login','api/v1/account/delete','api/v1/account/password','api/v1/account/export'].contains(path)) {
+          !['api/v1/login','api/v1/account/login','api/v1/account/delete','api/v1/account/password','api/v1/account/export','api/v1/account/recovery-code','api/v1/account/recover'].contains(path)) {
         clearSession();
       }
       throw ApiException(res.statusCode, data['error']?.toString() ?? 'Request failed.');
