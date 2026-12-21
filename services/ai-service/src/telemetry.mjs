@@ -5,6 +5,7 @@ function routeGroup(path){
  if(path==='/'||path==='/app.js'||path==='/style.css')return 'assets';
  if(/^\/api\/v1\/(?:login|logout|session|account\/)/.test(path))return 'access';
  if(path==='/api/v1/analyze')return 'vision';
+ if(path?.startsWith('/api/v1/wellness/'))return 'wellness';
  if(path?.startsWith('/api/v1/learning/'))return 'learning';
  if(path?.startsWith('/api/v1/library/'))return 'library';
  if(path?.startsWith('/api/v1/hub/'))return 'hub';

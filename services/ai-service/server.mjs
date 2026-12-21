@@ -74,6 +74,18 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user;
+      if(path?.startsWith('/api/v1/wellness/')){
+        if(!user)return json(403,{error:'Sign in to use your private wellness journal.'});
+        const action=path.slice('/api/v1/wellness/'.length);
+        if(req.method==='GET'&&action==='journal')return json(200,accounts.wellness.snapshot(user.id));
+        if(req.method!=='POST'||!['save','delete','goal','clear'].includes(action))return json(404,{error:'Not found.'});
+        const body=await readJson(req,8192);
+        if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+        const current=now(),times=(session.value.wellnessWrites||[]).filter(t=>t>current-60000);
+        if(times.length>=30)return json(429,{error:'Wellness request limit reached.'});
+        times.push(current);session.value.wellnessWrites=times;
+        return json(200,accounts.wellness.change(user.id,action,body));
+      }
       if(path?.startsWith('/api/v1/learning/')){
         if(!user)return json(403,{error:'Sign in to use private flashcards.'});
         const action=path.slice('/api/v1/learning/'.length);

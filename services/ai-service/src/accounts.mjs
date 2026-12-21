@@ -5,6 +5,7 @@ import {community,removeCommunityAccount} from './community.mjs';
 import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
 import {createAssistant} from './assistant.mjs';
 import {createProgress} from './progress.mjs';
+import {createWellness} from './wellness.mjs';
 import {createLearning} from './learning.mjs';
 import {createLibrary} from './library.mjs';
 
@@ -83,5 +84,6 @@ export function createStore({dir,now=Date.now,storage='json'}={}){
   const progress=createProgress({read:()=>state,write:commit,fail,now});
   const library=createLibrary({read:()=>state,write:commit,fail,now});
   const learning=createLearning({read:()=>state,write:commit,fail,now});
-  return {learning,library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  const wellness=createWellness({read:()=>state,write:commit,fail,now});
+  return {wellness,learning,library,progress,assistant,register,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
 }
