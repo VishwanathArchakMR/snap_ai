@@ -84,3 +84,7 @@ The opt-in `SNAP_STORAGE=sqlite-partitioned` mode is accepted in closed beta wit
 ## Persistent execution controls
 
 A durable admission ledger records metadata before expensive operations and marks any outstanding records interrupted at startup. No automatic provider retry or resumed job is triggered. If a ledger write fails, new expensive operations are disabled until the operator verifies storage and restarts the single writer. The private `/metrics` endpoint reports aggregate counts and execution availability; `/api/v1/account/operations` returns only the signed-in owner's last-hour metadata, also included in account export. Requests may still be charged by providers after disconnection or process interruption. See [execution reliability](execution-reliability.md).
+
+## Platform staging status
+
+See [platform runtime](platform-runtime.md). The optional staging stack adds tested-by-CI database and queue infrastructure, Redis session APIs, pgvector retrieval and Stripe test-mode processing, but does not migrate or replace existing app data or authentication. Use synthetic data only and retain the private beta deployment. Live commercial launch, billing integration, managed TLS/cloud provisioning, full operational/security review and data migration remain blockers.

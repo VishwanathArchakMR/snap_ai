@@ -11,6 +11,7 @@ test('PostgreSQL queue claims are exclusive, transactional, tenant-scoped, cance
  assert.equal(await finish(db,job),true);assert.equal(await finish(db,job),false);
  assert.equal((await search(db,a,'unrelated words',embedding))[0].body,'Reliable transport protocol');assert.equal((await search(db,b,'transport',embedding)).length,0);
  const next=await enqueue(db,a,'request-key-987654321',{...body,id:randomUUID()});assert.equal(await cancel(db,b,next.id),false);assert.equal(await cancel(db,a,next.id),true);assert.equal(await claim(db),null);
+ const recoverable=await enqueue(db,a,'request-key-recovery-12345',{...body,id:randomUUID()});const stale=await claim(db);assert.equal(stale.id,recoverable.id);await db.query("UPDATE jobs SET lease_until=now()-interval '1 second' WHERE id=$1",[stale.id]);const recovered=await claim(db);assert.equal(recovered.id,stale.id);assert.notEqual(recovered.lease,stale.lease);assert.equal(await finish(db,stale),false);assert.equal(await finish(db,recovered),true);
  const s=sessions(redis),token=await s.issue(a),second=await s.issue(a),other=await s.issue(b);assert.deepEqual(await s.read(token),{workspace:a});await s.revoke(token);assert.equal(await s.read(token),null);await s.revokeWorkspace(a);assert.equal(await s.read(second),null);assert.deepEqual(await s.read(other),{workspace:b});
  await db.query('DELETE FROM workspaces WHERE id=ANY($1::uuid[])',[[a,b]]);
 });

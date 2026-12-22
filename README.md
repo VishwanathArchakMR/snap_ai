@@ -134,7 +134,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 22. Modular domain routing, shared request/session protection, bounded execution and account-level rate limiting (all six CI jobs passed).
 23. Pluggable persistence repository, encrypted per-account SQLite partitions and reversible migration (all seven CI jobs passed).
 24. Persistent admission quotas, interrupted-work recovery and account-scoped operational history (all seven CI jobs passed).
-25. Durable chat request claims and retry-safe web/Android submission (CI pending).
+25. Durable chat request claims and retry-safe web/Android submission (all seven CI jobs passed).
+26. Asynchronous PostgreSQL/Redis platform runtime, leased indexing jobs, hybrid search, provider usage accounting, monitoring and test billing (CI pending; separate staging runtime).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 
@@ -159,3 +160,7 @@ The optional `sqlite-partitioned` mode encrypts each account separately and atom
 ### Execution reliability
 
 Expensive operations now reserve a persisted hourly admission before starting and settle it on completion or error. Startup marks unfinished work interrupted without reissuing external requests. The account operations endpoint and private metrics expose recent metadata, not payloads. See [execution reliability](docs/execution-reliability.md). Persistent quotas require a persistent store; the service remains single-writer.
+
+## Platform infrastructure staging
+
+[Platform runtime guide](docs/platform-runtime.md) documents the new asynchronous PostgreSQL/Redis/pgvector runtime, worker, monitoring and test billing. This is a separate staging stack, not a migrated version of the current mobile/web app. Keep real user data out until migration/security acceptance passes.

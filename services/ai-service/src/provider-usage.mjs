@@ -26,12 +26,12 @@ export function estimateMicroUsd(usage,price){
  if(!usage||!price)return null;
  return Number((BigInt(usage.input)*BigInt(price.inputMicroUsdPerMillion)+BigInt(usage.output)*BigInt(price.outputMicroUsdPerMillion)+999999n)/1000000n);
 }
-export function createUsageMetrics(env){
+export function createUsageMetrics(env,onRecord=()=>{}){
  const prices=priceCatalog(env),counters=Object.fromEntries(['openai','gemini','claude'].map(p=>[p,{responses:0,unknownUsage:0,inputTokens:0,outputTokens:0,estimatedMicroUsd:0,unpriced:0}]));
  return {record(provider,model,raw){
-  const c=counters[provider],usage=parseUsage(provider,raw);c.responses++;
-  if(!usage){c.unknownUsage++;return;}
-  c.inputTokens+=usage.input;c.outputTokens+=usage.output;
-  const cost=estimateMicroUsd(usage,prices.get(provider+':'+model));if(cost===null)c.unpriced++;else c.estimatedMicroUsd+=cost;
+  const c=counters[provider],usage=parseUsage(provider,raw),cost=estimateMicroUsd(usage,prices.get(provider+':'+model));
+  const delta={responses:1,unknownUsage:usage?0:1,inputTokens:usage?.input??0,outputTokens:usage?.output??0,estimatedMicroUsd:cost??0,unpriced:usage&&cost===null?1:0};
+  onRecord(provider,delta);
+  for(const key of Object.keys(delta))c[key]+=delta[key];
  },snapshot:()=>structuredClone(counters)};
 }

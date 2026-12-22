@@ -9,7 +9,7 @@ import {createAccess} from './src/access.mjs';
 import {launchSettings} from './src/launch-settings.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {telemetry} from './src/telemetry.mjs';
-import {createUsageMetrics} from './src/provider-usage.mjs';
+import {createUsageMetrics,priceCatalog} from './src/provider-usage.mjs';
 import {ProviderError,providerCapabilities} from './src/providers.mjs';
 import {ExtractionError} from './src/document-extract.mjs';
 import {dispatch} from './src/routes/index.mjs';
@@ -22,10 +22,11 @@ import {RequestError,authenticatedBody,createBodyBudget} from './src/http/reques
 
 export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const settings=launchSettings(env),capacity=executionLimit(env);
+  priceCatalog(env);
   const limit=hourlyLimit??settings.hourlyLimit;
   const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
-  const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env);
+  const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env,accounts.providerLedger.record);
   const upstreamFetch=fetchImpl;
   // All provider adapters (including the planner) use this one response boundary.
   fetchImpl=async(url,opts)=>{
@@ -55,7 +56,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot(),providerUsage:providerUsage.snapshot()});
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot(),providerUsage:providerUsage.snapshot(),monthlyProviderUsage:accounts.providerLedger.snapshot()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }

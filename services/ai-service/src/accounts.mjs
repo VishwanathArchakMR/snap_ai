@@ -2,6 +2,7 @@ import {randomBytes,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
 import {community,removeCommunityAccount} from './community.mjs';
 import {openRepository} from './repository.mjs';
 import {createExecutionLedger,forgetExecutionAccount} from './execution-ledger.mjs';
+import {createProviderLedger} from './provider-ledger.mjs';
 import {createAssistant} from './assistant.mjs';
 import {createProgress} from './progress.mjs';
 import {createWellness} from './wellness.mjs';
@@ -116,5 +117,6 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const learning=createLearning({read:()=>state,write:commit,fail,now});
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
   const executionLedger=createExecutionLedger({read:()=>state,write:commit,now});
-  return {executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,chatRequest,claimChat,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
+  const providerLedger=createProviderLedger({read:()=>state,write:commit,now});
+  return {providerLedger,executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,chatRequest,claimChat,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
 }
