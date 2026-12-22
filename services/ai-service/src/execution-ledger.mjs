@@ -13,9 +13,11 @@ export function forgetExecutionAccount(state,id){
 export function createExecutionLedger({read,write,now=Date.now}){
  function mutate(fn){
   const next=structuredClone(read()),time=now();
+  const previousLength=records(next).length;
   next.executionLedger=prune(records(next),time);
   const result=fn(next.executionLedger,time);
-  if(result.changed)write(next);
+  next.executionLedger=prune(next.executionLedger,time);
+  if(result.changed||next.executionLedger.length!==previousLength)write(next);
   return result.value;
  }
  function admit(principal,kind,{globalLimit,accountLimit}){

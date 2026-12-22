@@ -47,11 +47,13 @@ const extracted=await (await post('library/extract',{file:Buffer.from(pdf).toStr
 assert.equal((await post('library/save-extraction',{extractionId:extracted.extractionId,title:'Extracted PDF',save:true},account)).status,201);
 const wellness=await (await get('wellness/journal',account)).json();
 assert.equal((await post('wellness/save',{date:wellness.today,activityMinutes:24,sleepMinutes:null,mealNote:'Private container journal',revision:0,save:true},account)).status,200);
+const operationsBefore=await (await get('account/operations',account)).json();assert.equal(operationsBefore.operations.length,1);assert.equal(operationsBefore.operations[0].kind,'document');assert.equal(operationsBefore.operations[0].status,'settled');
 compose('stop','web','backend');
 compose('up','-d','--force-recreate','--wait');
 await wait();
 assert.equal((await get('preferences',account)).status,401);
 const fresh=cookie(await post('account/login',{username:'containeruser',password}));
+const operationsAfter=await (await get('account/operations',fresh)).json();assert.deepEqual(operationsAfter.operations,operationsBefore.operations);
 assert.deepEqual((await (await get('preferences',fresh)).json()).categories,['technology']);
 assert.equal((await (await get('community/snapshot',fresh)).json()).posts[0].text,'persisted container post');
 const assistant=await (await get('assistant/workspace',fresh)).json();assert.equal(assistant.notes[0].text,'Docker persistence proof');assert.ok(assistant.receipts.some(r=>r.id===plan.id));assert.equal(assistant.tasks[0].dueDate,'2027-01-02');assert.equal(assistant.tasks[0].priority,'high');
@@ -63,4 +65,5 @@ const persistedWellness=await (await get('wellness/journal',fresh)).json();asser
 assert.equal((await post('wellness/clear',{confirm:true},fresh)).status,200);
 const metrics=JSON.parse(compose('exec','-T','backend','node','-e',"fetch('http://127.0.0.1:8002/metrics').then(r=>r.text()).then(console.log)"));
 assert.ok(metrics.groups['access:2xx'].count>=1);
+assert.equal(metrics.usageLedger.admitted,1);assert.equal(metrics.usageLedger.running,0);assert.equal(metrics.execution.available,true);
 console.log('Container startup, isolation, restart, persistence and metrics checks passed.');

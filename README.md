@@ -132,7 +132,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 20. Single-use beta invitations, one-time recovery codes, web/Android onboarding and opt-in private HTTPS gateway controls (five jobs passed; gateway integration test failed).
 21. Fixed-host HTTPS Android client, gateway test correction and local signed release bundle tooling (all six CI jobs passed).
 22. Modular domain routing, shared request/session protection, bounded execution and account-level rate limiting (all six CI jobs passed).
-23. Pluggable persistence repository, encrypted per-account SQLite partitions and reversible migration (CI pending).
+23. Pluggable persistence repository, encrypted per-account SQLite partitions and reversible migration (all seven CI jobs passed).
+24. Persistent admission quotas, interrupted-work recovery and account-scoped operational history (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 
@@ -153,3 +154,7 @@ Private activity and sleep minutes and meal notes, optional user-chosen activity
 ### Storage architecture
 
 The optional `sqlite-partitioned` mode encrypts each account separately and atomically updates a shared authenticated manifest. Existing `sqlite` installations remain the default and require explicit offline migration into a new directory before switching. [Storage migration guide](docs/storage-migration.md).
+
+### Execution reliability
+
+Expensive operations now reserve a persisted hourly admission before starting and settle it on completion or error. Startup marks unfinished work interrupted without reissuing external requests. The account operations endpoint and private metrics expose recent metadata, not payloads. See [execution reliability](docs/execution-reliability.md). Persistent quotas require a persistent store; the service remains single-writer.

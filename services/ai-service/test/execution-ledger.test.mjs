@@ -22,5 +22,5 @@ test('lease does not start work until durable admission succeeds and always rele
  const work=createExecution({limit:1,ledger:{admit:()=>{throw Error('disk unavailable');},settle:()=>{}}});
  assert.throws(()=>work.acquire('alice','chat'),/disk unavailable/);assert.equal(work.busy,false);
  const second=createExecution({ledger:{admit:()=> 'one',settle:()=>{throw Error('disk unavailable');}}});
- const release=second.acquire('alice','chat');assert.throws(release,/disk unavailable/);assert.equal(second.busy,false);
+ const release=second.acquire('alice','chat');assert.throws(release,/disk unavailable/);assert.equal(second.busy,false);assert.equal(second.snapshot().available,false);assert.throws(()=>second.acquire('bob','chat'),e=>e.status===503);
 });

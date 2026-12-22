@@ -10,7 +10,7 @@ SNAP.AI is a single-host private pilot, not yet a public service. The first rele
 - Offline migration/backup to a new encrypted SQLite directory, re-open and compare state, separate restore test. Never migrate in place. Source must be stopped; preserve keys separately. A copy is not a scheduled backup service.
 - Password rotation with current-password verification, all account sessions revoked, account export with password and explicit unencrypted-copy confirmation. Web export includes own profile, stored private data, authored posts and sent messages, not received messages or security credentials. Existing account deletion remains available. Exports may contain conversation content and sensitive details; protect them.
 - Offline moderation queue and remove/dismiss operations for reported content. Operator-only CLI, not reachable through a member API. Dismiss keeps reporter's hide preference. Review outputs include reported text; do not publish/log them. Operator should handle reports promptly; no staffed service exists.
-- Emergency API feature switches for social and wellness. Rolling global and per-account analysis-attempt caps, reset at process restart; these are request limits, not dollar-denominated billing controls.
+- Emergency API feature switches for social and wellness. Rolling global and per-account analysis-attempt caps, persisted in Phase 24 when using persistent storage; these are request limits, not dollar-denominated billing controls.
 - Closed-beta configuration gate refuses unsupported public mode and requires SQLite, data key, explicit access code, and disabled social/wellness APIs. Does not enable public networking.
 
 ## Safe local beta configuration
@@ -75,8 +75,12 @@ Generate/retain your own upload or distribution keystore outside the repo. Set `
 
 ## Architecture release notes
 
-The backend now separates fourteen authenticated route modules from HTTP composition. The existing API paths and encrypted data format remain unchanged. Session validity and storage readiness are checked after reading authenticated request bodies. Account-scoped write limits survive switching login sessions within the running process. `SNAP_WORK_CONCURRENCY` (1–4, default 1) controls expensive operations; a single account or the shared guest principal can hold only one lease. Limits are in-memory, reset on process restart, and are not distributed quotas. Keep concurrency at 1 until capacity is measured. See [architecture](architecture.md) for actual boundaries and next scaling decisions.
+The backend now separates fourteen authenticated route modules from HTTP composition. The existing API paths and encrypted data format remain unchanged. Session validity and storage readiness are checked after reading authenticated request bodies. Account-scoped write limits survive switching login sessions within the running process. `SNAP_WORK_CONCURRENCY` (1–4, default 1) controls expensive operations; a single account or the shared guest principal can hold only one lease. Account write limits and active execution leases are in-memory; Phase 24 persists hourly admission quotas. None of these are distributed quotas. Keep concurrency at 1 until capacity is measured. See [architecture](architecture.md) for actual boundaries and next scaling decisions.
 
 ## Optional partitioned storage
 
 The opt-in `SNAP_STORAGE=sqlite-partitioned` mode is accepted in closed beta with an encryption key. Use a fresh or explicitly migrated data directory; startup rejects mismatched store formats rather than silently creating an empty replacement. The existing offline backup command also supports reversible migration and key rotation via `SNAP_TARGET_STORAGE=sqlite-partitioned` or `sqlite`. Keep the original volume intact until the replacement is independently verified. [Storage migration guide](storage-migration.md).
+
+## Persistent execution controls
+
+A durable admission ledger records metadata before expensive operations and marks any outstanding records interrupted at startup. No automatic provider retry or resumed job is triggered. If a ledger write fails, new expensive operations are disabled until the operator verifies storage and restarts the single writer. The private `/metrics` endpoint reports aggregate counts and execution availability; `/api/v1/account/operations` returns only the signed-in owner's last-hour metadata, also included in account export. Requests may still be charged by providers after disconnection or process interruption. See [execution reliability](execution-reliability.md).
