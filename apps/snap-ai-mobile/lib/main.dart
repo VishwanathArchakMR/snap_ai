@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:image_picker/image_picker.dart';
 import 'snap_api.dart';
 import 'mobile_assistant.dart';
@@ -10,7 +11,15 @@ import 'mobile_library.dart';
 import 'mobile_learning.dart';
 import 'mobile_wellness.dart';
 
-void main() => runApp(SnapApp(api: SnapApi()));
+void main(){
+ const origin=String.fromEnvironment('SNAP_HTTPS_ORIGIN');
+ try{
+  if(kReleaseMode&&origin.isEmpty)throw const FormatException('A release build requires a configured HTTPS origin.');
+  runApp(SnapApp(api:SnapApi(httpsOrigin:origin)));
+ }on FormatException catch(e){
+  runApp(MaterialApp(home:Scaffold(body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Text(e.message))))));
+ }
+}
 
 class SnapApp extends StatelessWidget {
   final SnapApi api;
@@ -161,7 +170,7 @@ class _WorkspaceState extends State<Workspace> {
   Widget login()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     const Text('SNAP.AI / LOCAL WORKSPACE',style:TextStyle(letterSpacing:2,color:Color(0xff74e6cf))),
     const SizedBox(height:12),heading('Snap. Ask. Understand.'),
-    const Text('Start the backend on your computer and use USB/ADB forwarding. No public network exposure required.'),
+    Text(api.remote?'Connect to your approved private beta network. Server: ${api.remoteOrigin!.origin}':'Start the backend on your computer and use USB/ADB forwarding. No public network exposure required.'),
     const SizedBox(height:12),
     panel([heading('Unlock workspace'),field(code,'Terminal access code',secret:true,max:256),
       button('Unlock',()=>signIn(false))]),
@@ -279,7 +288,7 @@ class _WorkspaceState extends State<Workspace> {
         const Text('To export your account, use the web Settings screen. Enter your current password before changing it.'),
         button('Delete account',() async {if(!await confirm('Delete your account and all active saved data? Backups may retain copies.'))return;try{await api.call('account/delete',{'password':password.text});if(mounted)setState(reset);}finally{if(mounted)password.clear();}})],
       button('Sign out',() async {await api.call('logout',{});if(mounted)setState(reset);}),
-    ]),const Text('The app does not intentionally persist image bytes or session tokens. Camera/gallery plugins may create temporary cached files. Saved conversations and preferences are unencrypted local backend data. External AI requires consent.'),
+    ]),const Text('The app does not intentionally persist image bytes or session tokens. Camera/gallery plugins may create temporary cached files. Saved data stays on the configured backend. At-rest encryption depends on operator configuration. External AI requires consent.'),
   ]);
   @override
   Widget build(BuildContext context){

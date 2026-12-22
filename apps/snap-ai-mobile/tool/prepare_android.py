@@ -35,9 +35,16 @@ app = root.find("application")
 if app is None:
     app = ET.SubElement(root, "application")
 app.set("{" + ns + "}usesCleartextTraffic", "true")
+ET.register_namespace("tools", "http://schemas.android.com/tools")
+app.set("{http://schemas.android.com/tools}replace", "android:usesCleartextTraffic")
 tree.write(manifest, encoding="utf-8", xml_declaration=True)
 main_manifest = target / "android/app/src/main/AndroidManifest.xml"
 tree = ET.parse(main_manifest)
-tree.getroot().find("application").set("{" + ns + "}label", "Snap AI")
+main_root = tree.getroot()
+permission = ET.Element("uses-permission", {"{" + ns + "}name": "android.permission.INTERNET"})
+if not any(p.get("{" + ns + "}name") == "android.permission.INTERNET" for p in main_root.findall("uses-permission")):
+    main_root.insert(0, permission)
+main_root.find("application").set("{" + ns + "}usesCleartextTraffic", "false")
+main_root.find("application").set("{" + ns + "}label", "Snap AI")
 tree.write(main_manifest, encoding="utf-8", xml_declaration=True)
 print("Android development project generated:", target)

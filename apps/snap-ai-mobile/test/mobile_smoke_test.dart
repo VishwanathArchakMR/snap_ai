@@ -16,6 +16,14 @@ class FakeApi extends SnapApi {
   }
 }
 void main(){
+ test('remote API configuration is immutable and HTTPS-only',(){
+  for(final value in ['http://example.com','https://user:pass@example.com','https://example.com/api','https://example.com?token=1','https://example.com#frag']){
+   expect(()=>SnapApi.validateOrigin(value),throwsFormatException);
+  }
+  expect(SnapApi.validateOrigin(''),isNull);
+  expect(SnapApi.validateOrigin('https://beta.example.invalid')!.host,'beta.example.invalid');
+  final api=SnapApi(httpsOrigin:'https://beta.example.invalid');expect(api.remote,isTrue);api.close();
+ });
  testWidgets('Unlock and navigate local discovery',(tester) async {
    await tester.pumpWidget(SnapApp(api:FakeApi()));
    await tester.pumpAndSettle();

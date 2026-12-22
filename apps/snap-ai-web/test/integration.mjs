@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {spawn} from 'node:child_process';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import assert from 'node:assert/strict';import http from 'node:http';import {spawn} from 'node:child_process';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 const code='integration-test-access-123456789',dir=await mkdtemp(join(tmpdir(),'snap-web-'));
 const children=[];function start(args,env){const child=spawn(process.execPath,args,{env:{...process.env,...env},stdio:'inherit'});children.push(child);return child;}
 async function wait(url){for(let i=0;i<100;i++){try{const r=await fetch(url);if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,300));}throw Error('Server did not start: '+url);}
@@ -62,15 +62,22 @@ try{
  const secureRoot='http://127.0.0.1:3001',httpsOrigin='https://beta.example.invalid';
  start(['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3001'],{SNAP_WEB_HTTPS_ORIGIN:httpsOrigin});
  await wait(secureRoot+'/bridge/health');
- const gateway=(origin,host='beta.example.invalid')=>fetch(secureRoot+'/bridge/api/v1/login',{method:'POST',headers:{host,'content-type':'application/json',...(origin?{origin}:{})},body:JSON.stringify({code})});
+ // Use node:http rather than fetch, which can normalize forbidden Host headers.
+ const upstream=(path,body,origin,host='beta.example.invalid',cookie='')=>new Promise((resolve,reject)=>{
+  const data=JSON.stringify(body);
+  const req=http.request(secureRoot+'/bridge/api/v1/'+path,{method:'POST',headers:{Host:host,'Content-Type':'application/json','Content-Length':Buffer.byteLength(data),'X-Forwarded-Host':host,'X-Forwarded-Proto':'https',...(origin?{Origin:origin}:{}),...(cookie?{Cookie:cookie}:{})}},res=>{
+   const chunks=[];res.on('data',c=>chunks.push(c));res.on('end',()=>resolve({status:res.statusCode,headers:new Headers(res.headers),body:Buffer.concat(chunks).toString('utf8')}));
+  });req.on('error',reject);req.setTimeout(10000,()=>req.destroy(Error('Gateway test timeout')));req.end(data);
+ });
+ const gateway=(origin,host='beta.example.invalid')=>upstream('login',{code},origin,host);
  assert.equal((await gateway('https://evil.example')).status,403);
  assert.equal((await gateway(undefined)).status,403);
  assert.equal((await gateway(httpsOrigin,'evil.example')).status,403);
  assert.equal((await gateway(httpsOrigin,'127.0.0.1:3001')).status,403);
- const secureLogin=await gateway(httpsOrigin);assert.equal(secureLogin.status,200);
+ const secureLogin=await gateway(httpsOrigin);assert.equal(secureLogin.status,200,secureLogin.body);
  assert.match(secureLogin.headers.get('set-cookie'),/; Secure(?:;|$)/i);
  assert.match(secureLogin.headers.get('set-cookie'),/HttpOnly/i);
  const secureCookie=secureLogin.headers.get('set-cookie').split(';')[0];
- const secureLogout=await fetch(secureRoot+'/bridge/api/v1/logout',{method:'POST',headers:{host:'beta.example.invalid',origin:httpsOrigin,cookie:secureCookie,'content-type':'application/json'},body:'{}'});
+ const secureLogout=await upstream('logout',{},httpsOrigin,'beta.example.invalid',secureCookie);
  assert.equal(secureLogout.status,200);assert.match(secureLogout.headers.get('set-cookie'),/; Secure(?:;|$)/i);
 }finally{await Promise.all(children.map(c=>new Promise(resolve=>{if(c.exitCode!==null||c.signalCode!==null)return resolve();c.once('exit',resolve);c.kill();})));await rm(dir,{recursive:true,force:true});}
