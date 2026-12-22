@@ -131,7 +131,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 19. Launch safeguards: encrypted SQLite, account security/export, offline moderation, backup verification and closed-beta configuration gate (all six CI jobs passed).
 20. Single-use beta invitations, one-time recovery codes, web/Android onboarding and opt-in private HTTPS gateway controls (five jobs passed; gateway integration test failed).
 21. Fixed-host HTTPS Android client, gateway test correction and local signed release bundle tooling (all six CI jobs passed).
-22. Modular domain routing, shared request/session protection, bounded execution and account-level rate limiting (CI pending).
+22. Modular domain routing, shared request/session protection, bounded execution and account-level rate limiting (all six CI jobs passed).
+23. Pluggable persistence repository, encrypted per-account SQLite partitions and reversible migration (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 
@@ -148,3 +149,7 @@ Private activity and sleep minutes and meal notes, optional user-chosen activity
 ## Main architecture
 
 [Implemented architecture and scaling boundaries](docs/architecture.md). The private backend is a modular monolith with fourteen authenticated domain handlers, centralized request validation, account-scoped write budgets, bounded execution leases and encrypted single-writer storage. The default expensive-work concurrency remains one. No public service or horizontal scaling is implied.
+
+### Storage architecture
+
+The optional `sqlite-partitioned` mode encrypts each account separately and atomically updates a shared authenticated manifest. Existing `sqlite` installations remain the default and require explicit offline migration into a new directory before switching. [Storage migration guide](docs/storage-migration.md).

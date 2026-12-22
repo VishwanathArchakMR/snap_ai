@@ -95,7 +95,12 @@ jobs:
   private-deployment:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [sqlite, sqlite-partitioned]
     env:
+      SNAP_STORAGE: ${{ matrix.storage }}
       # Public, synthetic CI-only key; never use for actual account data.
       SNAP_DATA_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
       SNAP_ACCESS_CODE: ci-container-test-code-123456789

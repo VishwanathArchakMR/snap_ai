@@ -1,16 +1,22 @@
 // Offline only. Stop the source writer before running. No plaintext export files.
 import {existsSync,readFileSync,realpathSync,mkdirSync} from 'node:fs';
 import {resolve,join} from 'node:path';
-import {openSQLite,SQLITE_FILE,validateState} from '../src/sqlite-store.mjs';
-const [sourceArg,targetArg]=process.argv.slice(2);
-if(!sourceArg||!targetArg||!process.env.SNAP_DATA_KEY)throw Error('Usage: SNAP_DATA_KEY=<new key> node tool/migrate-encrypted.mjs <stopped source dir> <new target dir>');
+import {isDeepStrictEqual} from 'node:util';
+import {openSQLite,readSQLite,SQLITE_FILE,validateState} from '../src/sqlite-store.mjs';
+import {openPartitioned,readPartitioned,PARTITION_FILE} from '../src/partitioned-store.mjs';
+import {stateCodec} from '../src/state-codec.mjs';
+const [sourceArg,targetArg]=process.argv.slice(2),targetFormat=process.env.SNAP_TARGET_STORAGE||'sqlite';
+const key=process.env.SNAP_DATA_KEY,sourceKey=process.env.SNAP_SOURCE_DATA_KEY;
+if(!sourceArg||!targetArg||!key||!['sqlite','sqlite-partitioned'].includes(targetFormat))throw Error('Usage: SNAP_DATA_KEY=<new key> [SNAP_TARGET_STORAGE=sqlite-partitioned] node tool/migrate-encrypted.mjs <stopped source dir> <new target dir>');
+stateCodec(key);
 const source=realpathSync(sourceArg),target=resolve(targetArg);
 if(source===target||existsSync(target))throw Error('Destination must be a new directory.');
-let state;
-if(existsSync(join(source,SQLITE_FILE))){
- const db=openSQLite(source,{key:process.env.SNAP_SOURCE_DATA_KEY});try{state=db.state;}finally{db.close();}
-}else state=validateState(JSON.parse(readFileSync(join(source,'accounts.json'),'utf8')));
+const partitioned=existsSync(join(source,PARTITION_FILE)),legacy=existsSync(join(source,SQLITE_FILE)),json=existsSync(join(source,'accounts.json'));
+if(partitioned&&(legacy||json))throw Error('Ambiguous source store; use a separate verified source directory.');
+const state=partitioned?readPartitioned(source,sourceKey):legacy?readSQLite(source,sourceKey):json?validateState(JSON.parse(readFileSync(join(source,'accounts.json'),'utf8'))):null;
+if(!state)throw Error('No existing source data found.');
 mkdirSync(target,{mode:0o700});
-const dest=openSQLite(target,{key:process.env.SNAP_DATA_KEY,initialState:state});dest.close();
-const check=openSQLite(target,{key:process.env.SNAP_DATA_KEY});try{if(JSON.stringify(check.state)!==JSON.stringify(state))throw Error('Migration verification failed.');}finally{check.close();}
+const open=targetFormat==='sqlite-partitioned'?openPartitioned:openSQLite,read=targetFormat==='sqlite-partitioned'?readPartitioned:readSQLite;
+const dest=open(target,{key,initialState:state});dest.close();
+if(!isDeepStrictEqual(read(target,key),state))throw Error('Migration verification failed.');
 console.log('Encrypted destination verified. Original data remains unchanged.');

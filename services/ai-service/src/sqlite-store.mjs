@@ -8,6 +8,17 @@ export function validateState(value){
  if(value?.version!==1||!Array.isArray(value.users))throw Error('Unsupported local account store.');
  return value;
 }
+// Read-only migration source; do not initialize or modify an existing store.
+export function readSQLite(dir,key){
+ const path=join(dir,SQLITE_FILE);
+ if(!existsSync(path))throw Error('SQLite source does not exist.');
+ const {DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(path,{readOnly:true});
+ try{
+  const row=db.prepare('SELECT payload FROM snap_state WHERE id=1').get();
+  if(!row)throw Error('Missing SQLite state.');
+  return validateState(stateCodec(key).decode(row.payload));
+ }finally{db.close();}
+}
 export function openSQLite(dir,{key,initialState}={}){
  const codec=stateCodec(key);
  if(!dir)throw Error('SQLite requires a persistent data directory.');

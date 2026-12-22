@@ -76,3 +76,7 @@ Generate/retain your own upload or distribution keystore outside the repo. Set `
 ## Architecture release notes
 
 The backend now separates fourteen authenticated route modules from HTTP composition. The existing API paths and encrypted data format remain unchanged. Session validity and storage readiness are checked after reading authenticated request bodies. Account-scoped write limits survive switching login sessions within the running process. `SNAP_WORK_CONCURRENCY` (1–4, default 1) controls expensive operations; a single account or the shared guest principal can hold only one lease. Limits are in-memory, reset on process restart, and are not distributed quotas. Keep concurrency at 1 until capacity is measured. See [architecture](architecture.md) for actual boundaries and next scaling decisions.
+
+## Optional partitioned storage
+
+The opt-in `SNAP_STORAGE=sqlite-partitioned` mode is accepted in closed beta with an encryption key. Use a fresh or explicitly migrated data directory; startup rejects mismatched store formats rather than silently creating an empty replacement. The existing offline backup command also supports reversible migration and key rotation via `SNAP_TARGET_STORAGE=sqlite-partitioned` or `sqlite`. Keep the original volume intact until the replacement is independently verified. [Storage migration guide](storage-migration.md).
