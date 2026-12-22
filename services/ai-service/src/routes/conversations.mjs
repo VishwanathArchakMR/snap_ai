@@ -1,6 +1,7 @@
-import {MAX_BYTES} from '../analysis/vision.mjs';
+import {createHash} from 'node:crypto';
+import {MAX_BYTES,inspectImage} from '../analysis/vision.mjs';
 import {reply} from '../chat.mjs';
-import {selectProvider} from '../providers.mjs';
+import {selectProvider,providerConsent,providerCapabilities} from '../providers.mjs';
 export async function conversations({req,path,json,bodyOf,user,accounts,access,res,work,env,fetchImpl}){
       if(path?.startsWith('/api/v1/conversations')||path==='/api/v1/account/delete'){
         if(!user)return json(403,{error:'Sign in to a persistent local account first.'});
@@ -30,12 +31,25 @@ export async function conversations({req,path,json,bodyOf,user,accounts,access,r
         }
         if(req.method==='POST'&&action==='message'){
           const body=await bodyOf(Math.ceil(MAX_BYTES/3)*4+16384),conversation=accounts.get(user.id,cid);
+          const key=body.requestId;
+          let fingerprint;
+          if(key!==undefined){
+            if(typeof key!=='string'||!/^[a-zA-Z0-9_-]{16,64}$/.test(key))return json(400,{error:'Invalid request ID.'});
+            if(typeof body.message!=='string'||!body.message.trim()||body.message.length>2000)return json(400,{error:'Message must contain 1–2000 characters.'});
+            const provider=selectProvider(body.provider);providerConsent(provider,body.consent,body.consentProvider);
+            if(body.image!==undefined)inspectImage(body.image);
+            fingerprint=createHash('sha256').update(JSON.stringify([body.message.trim(),provider,body.image??null])).digest('hex');
+            const previous=accounts.chatRequest(user.id,cid,key,fingerprint);
+            if(previous)return json(200,previous);
+            if(!providerCapabilities(env).some(p=>p.id===provider&&(body.image===undefined?p.chat:p.vision)))return json(503,{error:'Selected AI provider or model is not configured. No request sent.'});
+          }
           if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
           const release=work.acquire(user.id,'chat');
           try{
+            if(key!==undefined)accounts.claimChat(user.id,cid,key,fingerprint);
             const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence,image:body.image,provider:body.provider,consentProvider:body.consentProvider},{env,fetchImpl});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
-            return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer,selectProvider(body.provider)));
+            return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer,selectProvider(body.provider),key));
           }finally{release();}
         }
         return json(404,{error:'Not found.'});

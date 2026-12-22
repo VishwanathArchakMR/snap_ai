@@ -66,15 +66,30 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   }
   function list(user){return userFor(user).conversations.map(({id,title,updatedAt,messages})=>({id,title,updatedAt,turns:messages.length/2})).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));}
   function get(user,cid){return structuredClone(conversationFor(state,user,cid));}
-  function append(user,cid,message,answer,provider){
+  function chatRequest(user,cid,key,fingerprint){
+    conversationFor(state,user,cid);
+    const row=(userFor(user).chatRequests||[]).find(x=>x.cid===cid&&x.key===key);
+    if(!row)return null;
+    if(row.fingerprint!==fingerprint)fail(409,'Request ID already used for different content.');
+    if(!row.completed)fail(409,'Previous request may have been sent. Refresh the conversation; start a new request only if you accept possible repeat charges.');
+    return get(user,cid);
+  }
+  function claimChat(user,cid,key,fingerprint){
+    if(chatRequest(user,cid,key,fingerprint))fail(409,'Request already completed. Refresh conversation.');
+    const next=structuredClone(state),u=lookup(next,user);u.chatRequests=u.chatRequests||[];
+    if(u.chatRequests.filter(x=>x.cid===cid).length>=64)fail(409,'Request history full. Start a new conversation.');
+    u.chatRequests.push({cid,key,fingerprint,completed:false});commit(next);
+  }
+  function append(user,cid,message,answer,provider,requestKey){
     const c=conversationFor(state,user,cid);
     if(c.messages.length>=40)fail(409,'Conversation is full. Start a new one.');
     const next=structuredClone(state),target=conversationFor(next,user,cid);
     target.messages.push({role:'user',text:message},{role:'assistant',text:answer,...(provider?{provider}:{})});
+    if(requestKey!==undefined){const row=lookup(next,user).chatRequests?.find(x=>x.cid===cid&&x.key===requestKey&&!x.completed);if(!row)fail(409,'Chat request claim missing.');row.completed=true;}
     target.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(target);
   }
   function renameConversation(user,cid,title){conversationFor(state,user,cid);if(typeof title!=='string'||!title.trim()||title.length>100)fail(400,'Title must be 1–100 characters.');const next=structuredClone(state),c=conversationFor(next,user,cid);c.title=title.trim();c.updatedAt=new Date(now()).toISOString();commit(next);return structuredClone(c);}
-  function remove(user,cid){conversationFor(state,user,cid);const next=structuredClone(state),u=lookup(next,user);u.conversations=u.conversations.filter(c=>c.id!==cid);commit(next);}
+  function remove(user,cid){conversationFor(state,user,cid);const next=structuredClone(state),u=lookup(next,user);u.conversations=u.conversations.filter(c=>c.id!==cid);if(u.chatRequests)u.chatRequests=u.chatRequests.filter(x=>x.cid!==cid);commit(next);}
   function getPreferences(user){return structuredClone(userFor(user).preferences||{categories:[]});}
   function setPreferences(user,preferences){userFor(user);const next=structuredClone(state);lookup(next,user).preferences=structuredClone(preferences);commit(next);return getPreferences(user);}
   function changePassword(user,newPassword){
@@ -101,5 +116,5 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const learning=createLearning({read:()=>state,write:commit,fail,now});
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
   const executionLedger=createExecutionLedger({read:()=>state,write:commit,now});
-  return {executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
+  return {executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,chatRequest,claimChat,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
 }
