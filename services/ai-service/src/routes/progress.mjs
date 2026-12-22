@@ -6,7 +6,7 @@ export async function progress({writes,req,path,json,bodyOf,user,accounts,now,se
         if(req.method!=='POST'||!['create','check-in','delete'].includes(action))return json(404,{error:'Not found.'});
         const body=await bodyOf(4096);
         const current=now();
-        if(!writes.allow('progress',user.id))return json(429,{error:'Progress request limit reached.'});session.value.progressWrites=times;
+        if(!writes.allow('progress',user.id))return json(429,{error:'Progress request limit reached.'});
         return json(200,accounts.progress.change(user.id,action,body));
       }
   return json(404,{error:'Not found.'});

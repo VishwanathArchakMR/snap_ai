@@ -7,7 +7,7 @@ export async function wellness({writes,req,path,json,bodyOf,user,accounts,env,no
         if(req.method!=='POST'||!['save','delete','goal','clear'].includes(action))return json(404,{error:'Not found.'});
         const body=await bodyOf(8192);
         const current=now();
-        if(!writes.allow('wellness',user.id))return json(429,{error:'Wellness request limit reached.'});session.value.wellnessWrites=times;
+        if(!writes.allow('wellness',user.id))return json(429,{error:'Wellness request limit reached.'});
         return json(200,accounts.wellness.change(user.id,action,body));
       }
   return json(404,{error:'Not found.'});

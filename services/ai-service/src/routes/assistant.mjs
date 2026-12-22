@@ -7,7 +7,7 @@ export async function assistant({writes,req,path,json,bodyOf,user,accounts,now,s
         if(req.method!=='POST')return json(404,{error:'Not found.'});
         const body=await bodyOf(8192);
         const current=now();
-        if(!writes.allow('assistant',user.id))return json(429,{error:'Assistant request limit reached.'});session.value.assistantWrites=times;
+        if(!writes.allow('assistant',user.id))return json(429,{error:'Assistant request limit reached.'});
         if(action==='plan'){
           if(body.mode!==undefined&&!['local','cloud'].includes(body.mode))return json(400,{error:'Invalid planner mode.'});
           const revision=(session.value.planRevision||0)+1;
