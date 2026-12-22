@@ -1,6 +1,7 @@
 import {randomBytes,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
 import {community,removeCommunityAccount} from './community.mjs';
 import {openRepository} from './repository.mjs';
+import {createExecutionLedger,forgetExecutionAccount} from './execution-ledger.mjs';
 import {createAssistant} from './assistant.mjs';
 import {createProgress} from './progress.mjs';
 import {createWellness} from './wellness.mjs';
@@ -92,12 +93,13 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
     const u=userFor(user),social=state.community||{posts:[],messages:[],reports:[]};
     return structuredClone({version:1,exportedAt:new Date(now()).toISOString(),username:u.username,preferences:u.preferences||{categories:[]},conversations:u.conversations,assistant:u.assistant||{notes:[],tasks:[],receipts:[]},progress:u.progress||[],documents:u.documents||[],cards:u.cards||[],wellness:u.wellness||null,community:{profile:u.social||null,posts:social.posts.filter(p=>p.author===user).map(({id,text,at})=>({id,text,at})),sentMessages:social.messages.filter(m=>m.from===user).map(({id,to,text,at})=>({id,to,text,at}))}});
   }
-  function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);commit(next);}
+  function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);forgetExecutionAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});
   const assistant=createAssistant({read:()=>state,write:commit,fail,now});
   const progress=createProgress({read:()=>state,write:commit,fail,now});
   const library=createLibrary({read:()=>state,write:commit,fail,now});
   const learning=createLearning({read:()=>state,write:commit,fail,now});
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
-  return {wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
+  const executionLedger=createExecutionLedger({read:()=>state,write:commit,now});
+  return {executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
 }

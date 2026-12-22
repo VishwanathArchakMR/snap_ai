@@ -25,7 +25,9 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
   const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
   const metrics=telemetry({log,write:logWrite});
-  const work=createExecution({limit:capacity,charge:access.charge});
+  const ledger=accounts.executionLedger;
+  try{ledger.recover();}catch(e){accounts.close();throw e;}
+  const work=createExecution({limit:capacity,ledger:{admit:(principal,kind)=>ledger.admit(principal,kind,{globalLimit:limit,accountLimit:Math.min(limit,settings.accountHourlyLimit)}),settle:ledger.settle}});
   const writes=createWriteLimits({now}),bodies=createBodyBudget();
   const publicBody=async(req,limit)=>{const body=await bodies.read(req,limit);if(!accounts.ready())throw new RequestError(503,'Account storage unavailable. Contact the operator.');return body;};
   const server=http.createServer({requestTimeout:40000,headersTimeout:10000,maxHeaderSize:16384},async(req,res)=>{
@@ -42,7 +44,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats()});
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
