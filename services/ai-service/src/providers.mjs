@@ -1,3 +1,4 @@
+import {priceCatalog,estimateMicroUsd} from './provider-usage.mjs';
 // Provider endpoints and model IDs are server-owned. No cross-provider fallback.
 export class ProviderError extends Error {constructor(status,message){super(message);this.status=status;}}
 export const PROVIDERS=Object.freeze(['openai','gemini','claude']);
@@ -12,6 +13,13 @@ function configured(env,id,task){
 }
 export function providerCapabilities(env){
  return PROVIDERS.map(id=>({id,chat:!!configured(env,id,'chat'),vision:!!configured(env,id,'vision')}));
+}
+export function suggestProvider(env,task){
+ const prices=priceCatalog(env);
+ const candidates=PROVIDERS.flatMap(id=>{const c=configured(env,id,task);return c?[{id,cost:estimateMicroUsd({input:2000,output:700},prices.get(id+':'+c.model))}]:[];});
+ // Only compare estimated costs when every candidate has an operator-supplied price.
+ if(candidates.length&&candidates.every(c=>c.cost!==null))candidates.sort((a,b)=>a.cost-b.cost);
+ return candidates[0]?.id;
 }
 export function selectProvider(value='openai'){
  if(!PROVIDERS.includes(value))throw new ProviderError(400,'Unknown AI provider.');

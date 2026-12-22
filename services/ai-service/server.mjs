@@ -9,6 +9,7 @@ import {createAccess} from './src/access.mjs';
 import {launchSettings} from './src/launch-settings.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {telemetry} from './src/telemetry.mjs';
+import {createUsageMetrics} from './src/provider-usage.mjs';
 import {ProviderError,providerCapabilities} from './src/providers.mjs';
 import {ExtractionError} from './src/document-extract.mjs';
 import {dispatch} from './src/routes/index.mjs';
@@ -24,7 +25,17 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
   const limit=hourlyLimit??settings.hourlyLimit;
   const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
-  const metrics=telemetry({log,write:logWrite});
+  const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env);
+  const upstreamFetch=fetchImpl;
+  // All provider adapters (including the planner) use this one response boundary.
+  fetchImpl=async(url,opts)=>{
+    const response=await upstreamFetch(url,opts);
+    if(!response.ok)return response;
+    const endpoint=new URL(url),provider=({'api.openai.com':'openai','generativelanguage.googleapis.com':'gemini','api.anthropic.com':'claude'})[endpoint.hostname];
+    if(!provider)return response;
+    const model=provider==='gemini'?decodeURIComponent(endpoint.pathname.split('/').at(-1).split(':')[0]):JSON.parse(opts.body).model;
+    return {ok:response.ok,status:response.status,json:async()=>{const data=await response.json();providerUsage.record(provider,model,data);return data;}};
+  };
   const ledger=accounts.executionLedger;
   try{ledger.recover();}catch(e){accounts.close();throw e;}
   const work=createExecution({limit:capacity,ledger:{admit:(principal,kind)=>ledger.admit(principal,kind,{globalLimit:limit,accountLimit:Math.min(limit,settings.accountHourlyLimit)}),settle:ledger.settle}});
@@ -44,7 +55,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot()});
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot(),providerUsage:providerUsage.snapshot()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
