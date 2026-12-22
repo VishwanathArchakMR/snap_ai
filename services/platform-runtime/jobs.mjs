@@ -19,6 +19,7 @@ export async function enqueue(db,workspace,key,body){
   if(old){if(old.fingerprint!==fingerprint)throw Error('Request key conflict.');return {id:old.id,status:old.status};}
   const count=(await c.query("SELECT count(*)::int n FROM jobs WHERE workspace_id=$1",[workspace])).rows[0].n;
   if(count>=100)throw Error('Workspace job limit reached.');
+  if((await c.query("SELECT 1 FROM documents WHERE workspace_id=$1 AND id=$2::uuid UNION ALL SELECT 1 FROM jobs WHERE workspace_id=$1 AND status IN ('queued','running') AND payload->>'id'=($2::uuid)::text LIMIT 1",[workspace,payload.id])).rowCount)throw Error('Document ID already indexed or pending.');
   const id=randomUUID();await c.query("INSERT INTO jobs(id,workspace_id,request_key,fingerprint,kind,payload) VALUES($1,$2,$3,$4,'index-document',$5)",[id,workspace,key,fingerprint,JSON.stringify(payload)]);return {id,status:'queued'};
  });
 }

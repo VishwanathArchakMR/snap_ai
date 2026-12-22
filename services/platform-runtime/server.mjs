@@ -4,6 +4,7 @@ import {pool} from './db.mjs';
 import {connectSessions,sessions} from './sessions.mjs';
 import {enqueue,cancel,search,uuid} from './jobs.mjs';
 import {billingConfig,checkout,verifyEvent,applyEvent} from './billing.mjs';
+import {embeddings} from './embeddings.mjs';
 const env=process.env,operator=env.SNAP_PLATFORM_OPERATOR_TOKEN;
 if(!operator||operator.length<32)throw Error('SNAP_PLATFORM_OPERATOR_TOKEN of at least 32 characters required.');
 const billing=billingConfig(env),db=pool(),redis=await connectSessions(env),session=sessions(redis);
@@ -57,6 +58,7 @@ const server=http.createServer({requestTimeout:15000,headersTimeout:5000,maxHead
   if(!(await session.read(token)))return send(401,{error:'Session revoked.'});
   if(path==='/jobs/index')return send(202,await enqueue(db,workspace,b.requestKey,b.document));
   if(path==='/jobs/cancel'&&uuid(b.id))return send(200,{cancelled:await cancel(db,workspace,b.id)});
+  if(path==='/embeddings')return send(200,await embeddings(env,b.texts,b.consent));
   if(path==='/search')return send(200,{results:await search(db,workspace,b.query,b.embedding)});
   if(path==='/logout'){await session.revoke(token);return send(200,{signedOut:true});}
   if(path==='/billing/test/checkout'){if(!billing)return send(503,{error:'Test billing disabled.'});return send(200,await checkout(billing,workspace,b.requestKey));}

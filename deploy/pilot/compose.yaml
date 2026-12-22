@@ -19,6 +19,7 @@ services:
       SNAP_ACCESS_CODE: "${SNAP_ACCESS_CODE:?Set a private access code of at least 24 characters}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       SNAP_VISION_MODEL: "${SNAP_VISION_MODEL:-}"
+      SNAP_MODEL_PRICES_JSON: "${SNAP_MODEL_PRICES_JSON:-}"
       SNAP_CHAT_MODEL: "${SNAP_CHAT_MODEL:-}"
       SNAP_PLANNER_MODEL: "${SNAP_PLANNER_MODEL:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"

@@ -1,0 +1,13 @@
+groups:
+  - name: snap-platform
+    rules:
+      - alert: PlatformUnavailable
+        expr: up{job="snap-platform"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: "Private platform runtime cannot be scraped"}
+      - alert: PlatformRequestErrors
+        expr: increase(snap_platform_errors_total[5m]) > 20
+        for: 2m
+        labels: {severity: warning}
+        annotations: {summary: "Platform request failures exceed threshold"}

@@ -37,9 +37,9 @@ export async function applyEvent(db,config,event){
   const inserted=await c.query('INSERT INTO billing_events(event_id,workspace_id,event_type) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[event.id,workspace,event.type]);
   if(!inserted.rowCount)return {duplicate:true};
   // Reject stale events, including events for a different subscription once one is tracked.
-  await c.query(\`INSERT INTO subscriptions(workspace_id,subscription_id,status,price_id,event_created) VALUES($1,$2,$3,$4,$5)
+  await c.query(`INSERT INTO subscriptions(workspace_id,subscription_id,status,price_id,event_created) VALUES($1,$2,$3,$4,$5)
   ON CONFLICT(workspace_id) DO UPDATE SET status=excluded.status,event_created=excluded.event_created
-  WHERE subscriptions.subscription_id=excluded.subscription_id AND subscriptions.event_created<excluded.event_created\`,[workspace,obj.id,status,price,event.created]);
+  WHERE subscriptions.subscription_id=excluded.subscription_id AND subscriptions.event_created<excluded.event_created`,[workspace,obj.id,status,price,event.created]);
   return {received:true};
  });
 }

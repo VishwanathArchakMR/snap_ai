@@ -1,0 +1,85 @@
+# Isolated integration/staging stack. Do not use real customer data here.
+x-runtime: &runtime
+  build:
+    context: ../..
+    dockerfile: deploy/platform/runtime.Dockerfile
+  environment:
+    DATABASE_URL: "postgresql://snap:${PLATFORM_DB_PASSWORD:?Set a URL-safe database password}@postgres:5432/snap"
+    REDIS_URL: "redis://:${PLATFORM_REDIS_PASSWORD:?Set a URL-safe Redis password}@redis:6379"
+    SNAP_PLATFORM_OPERATOR_TOKEN: "${PLATFORM_OPERATOR_TOKEN:?Set a private operator token}"
+    SNAP_PLATFORM_BIND: "0.0.0.0"
+    SNAP_EMBEDDING_OPENAI_KEY: "${SNAP_EMBEDDING_OPENAI_KEY:-}"
+    STRIPE_TEST_SECRET_KEY: "${STRIPE_TEST_SECRET_KEY:-}"
+    STRIPE_TEST_PRICE_ID: "${STRIPE_TEST_PRICE_ID:-}"
+    STRIPE_TEST_WEBHOOK_SECRET: "${STRIPE_TEST_WEBHOOK_SECRET:-}"
+    SNAP_BILLING_RETURN_ORIGIN: "${SNAP_BILLING_RETURN_ORIGIN:-}"
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+  pids_limit: 128
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: snap
+      POSTGRES_DB: snap
+      POSTGRES_PASSWORD: "${PLATFORM_DB_PASSWORD:?Required}"
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U snap -d snap"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server","--appendonly","yes","--requirepass","${PLATFORM_REDIS_PASSWORD:?Required}"]
+    environment:
+      REDISCLI_AUTH: "${PLATFORM_REDIS_PASSWORD:?Required}"
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    <<: *runtime
+    command: ["node","migrate.mjs"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  runtime:
+    <<: *runtime
+    ports: ["127.0.0.1:8010:8010"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8010/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  worker:
+    <<: *runtime
+    command: ["node","worker.mjs"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+      - metrics-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    depends_on:
+      runtime: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  postgres-data:
+  redis-data:
+  metrics-data:

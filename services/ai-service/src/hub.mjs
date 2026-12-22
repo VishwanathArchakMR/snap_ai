@@ -1,12 +1,12 @@
 import {localCapabilities} from './analysis/local-vision.mjs';
 import {providerCapabilities,suggestProvider} from './providers.mjs';
 export function capabilities(env){
- const local=localCapabilities(env);
+ const local=localCapabilities(env),providers=providerCapabilities(env);
  return {ocr:local.ocr,classification:local.classification,cloudVision:providers.some(p=>p.vision),chat:providers.some(p=>p.chat),planner:!!(env.OPENAI_API_KEY&&(env.SNAP_PLANNER_MODEL||env.SNAP_CHAT_MODEL||env.SNAP_VISION_MODEL))};
 }
 export function routeIntent(body,env,fail){
  if(typeof body.goal!=='string'||!body.goal.trim()||body.goal.length>500)fail(400,'Enter a request of 1–500 characters.');
- const goal=body.goal.trim(),q=goal.toLowerCase(),caps=capabilities(env),providers=providerCapabilities(env);
+ const goal=body.goal.trim(),q=goal.toLowerCase(),caps=capabilities(env);
  const result=(destination,reason,extra={})=>({destination,reason,input:goal,method:'local-rules',requiresAccount:['chat','assistant','progress','community','library','learning','wellness'].includes(destination),...extra});
  if(/^(?:note|save note|tasks|create tasks|checklist|guide|find guide|search guides|word count|count words|search workspace|find notes|find tasks|calculate|calculator)\s*:|^task summary$/i.test(goal))return result('assistant','An explicit supported workspace command.',{planner:'local'});
  if(/\b(flashcards|flashcard|spaced repetition|review cards|study deck|quiz myself)\b/.test(q))return result('learning','Review your private flashcards and study progress.');

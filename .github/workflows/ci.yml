@@ -143,3 +143,28 @@ jobs:
       - run: python -m pip install -r services/ai-service/src/analysis/local-requirements.txt
       - run: python services/ai-service/src/analysis/setup_models.py .snap-models
       - run: SNAP_LOCAL_PYTHON="$(command -v python)" SNAP_MODEL_DIR="$PWD/.snap-models" node services/ai-service/test/local-model-smoke.mjs
+
+  platform-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLATFORM_DB_PASSWORD: synthetic_ci_database_password
+      PLATFORM_REDIS_PASSWORD: synthetic_ci_redis_password
+      PLATFORM_OPERATOR_TOKEN: synthetic-ci-operator-token-1234567890123456
+      COMPOSE_PROJECT_NAME: snap-platform-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: docker compose -f deploy/platform/compose.yaml config --quiet
+      - run: docker compose -f deploy/platform/compose.yaml up -d --wait postgres redis
+      - run: docker compose -f deploy/platform/compose.yaml build runtime
+      - run: docker compose -f deploy/platform/compose.yaml run --rm --no-deps runtime npm test
+      - run: docker compose -f deploy/platform/compose.yaml up -d --build --wait runtime worker prometheus
+      - run: node deploy/platform/smoke.mjs
+      - run: curl -fsS http://127.0.0.1:9090/-/ready
+      - if: failure()
+        run: docker compose -f deploy/platform/compose.yaml logs --tail 100
+      - if: always()
+        run: docker compose -f deploy/platform/compose.yaml down -v
