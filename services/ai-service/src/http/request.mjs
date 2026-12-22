@@ -10,11 +10,26 @@ export async function readJson(req,limit){
 }
 // Revalidate the originally authenticated session after any asynchronous body read.
 // Never allow a revoked session to mutate state or start an external request.
-export function authenticatedBody(req,session,access){
+export function authenticatedBody(req,session,access,read=readJson,ready=()=>true){
  return async limit=>{
-  const body=await readJson(req,limit);
+  const body=await read(req,limit);
   const current=access.session(req.headers.cookie);
   if(!current||current.id!==session.id)throw new RequestError(401,'Session expired.');
+  if(!ready())throw new RequestError(503,'Account storage unavailable. Contact the operator.');
   return body;
+ };
+}
+// Reserve the route's maximum body size before reading. This bounds simultaneous
+// input-buffer reservations, not total process heap (parsed objects cost extra).
+export function createBodyBudget({capacity=16*1024*1024,read=readJson}={}){
+ let reserved=0,rejected=0;
+ return {
+  async read(req,limit){
+   if(!Number.isSafeInteger(limit)||limit<1)throw Error('Invalid route body limit.');
+   if(limit>capacity-reserved){rejected++;throw new RequestError(429,'Request capacity reached. Try again.');}
+   reserved+=limit;
+   try{return await read(req,limit);}finally{reserved-=limit;}
+  },
+  snapshot(){return {capacityBytes:capacity,reservedBytes:reserved,rejected};}
  };
 }

@@ -36,6 +36,7 @@ async function forward(req:NextRequest,{params}:{params:Promise<{path:string[]}>
  try{
    const response=await fetch(backend+'/'+path,{method:req.method,headers,body:body?new Uint8Array(body):undefined,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000)});
    const out=new Headers({'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+   const requestId=response.headers.get('X-Request-Id');if(requestId&&/^[a-f0-9]{24}$/.test(requestId))out.set('X-Request-Id',requestId);
    for(const value of response.headers.getSetCookie())out.append('Set-Cookie',secure&&!/;\s*secure(?:;|$)/i.test(value)?value+'; Secure':value);
    return new Response(response.body,{status:response.status,headers:out});
  }catch{return error(502,'Local Snap AI backend unavailable. Start it on port 8002.');}

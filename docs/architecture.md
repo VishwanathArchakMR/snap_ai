@@ -1,0 +1,49 @@
+# SNAP.AI architecture — implemented baseline
+
+## Decision: modular monolith for the first controlled beta
+
+Use the existing Node.js backend, Next.js web gateway and Flutter Android client. Do not split into independently deployed microservices before workload measurements, stable contracts and a shared transactional database justify that complexity. The old speculative scaffold is not the running product.
+
+```
+Web browser / Flutter Android
+    | private HTTPS gateway (operator-managed TLS / restricted ingress)
+Next.js bridge (fixed backend destination, path allowlist, origin/size checks)
+    | loopback only
+HTTP composition: server.mjs
+    | request budget, JSON validation, session and storage readiness
+    +-- authentication, recovery and health/metrics
+    +-- routes/index.mjs
+          +-- account / registration / conversations / history
+          +-- hub / vision / analysis-import / discovery
+          +-- assistant / library / learning / progress
+          +-- wellness / community
+    | account write limits / execution leases
+Domain services (accounts, knowledge, learning, tasks, social, wellness)
+    +-- local extraction/OCR/model workers (bounded processes)
+    +-- OpenAI / Gemini / Claude adapters (explicit consent, no fallback)
+    +-- encrypted SQLite state repository (single writer)
+```
+
+The 14 authenticated domain handlers are independently navigable source modules, not independent deployment units. All existing API routes and storage schema are preserved. Public login and recovery remain at the composition root. Domain rules remain in their existing service modules; do not duplicate authorization in clients.
+
+## Resource and consistency model
+
+- Account identity comes only from the validated session, not from a body field. Authenticated body parsing rechecks the original session and repository readiness before work. New requests fail closed if the SQLite revision is stale.
+- A 16 MiB input reservation budget reserves each route's maximum JSON bytes while parsing and releases on completion/error. This is not a full heap bound; parsed objects and model response memory add overhead. HTTP timeouts, body limits and the container memory limit remain necessary.
+- One expensive operation per principal, all guest sessions sharing one principal. A fixed capacity of 1–4 across the process is enforced with non-queued leases; default 1. Leases release in finally. Rejected work does not use an analysis quota. Quotas count admitted attempts, not actual token expenditure. Logout rejects late chat/vision results; it cannot undo a provider request already sent. Password rotation, recovery and account removal conservatively refuse while any expensive operation is active. Same-account conversation deletion refuses while that account holds work.
+- Six fixed write-limit buckets (assistant, library, learning, progress, community, wellness) use the account ID rather than session ID. Rolling windows are process-local and reset on restart. No distributed counters.
+- Encrypted SQLite retains a single revisioned JSON payload and compare-and-swap writes. Domain mutations are synchronous, read fresh process-local state and commit atomically. No multi-writer or multi-replica guarantee. Keep one backend instance.
+- Private /metrics aggregates by fixed route group, work class and request-body reservation, never exposes account IDs or text. Request IDs propagate through the gateway. Metrics not publicly proxied. No external monitoring service yet.
+
+## Future architecture evolution (not implemented)
+
+| Trigger | Change | Acceptance gate |
+| --- | --- | --- |
+| State row and copy latency exceed measured budget | Normalized relational storage behind repository interfaces, PostgreSQL when multi-writer needed | Offline migration, exact record reconciliation, rollback and recovery tests |
+| Multiple backend replicas needed | Shared session and rate-limit stores, database transactions, idempotency and revocation | Concurrent integration and failover tests |
+| Long-running jobs exceed interactive timeout | Durable queue with leases, retries, explicit cancellation and result receipts | No duplicate external effects; restart recovery |
+| Document corpus grows | Separate ingestion workers, content index and tested hybrid lexical/vector retrieval | Recall/latency/privacy evaluation |
+| Public deployment | Real gateway, identity verification, TLS, secrets management, operational SLOs and abuse controls | Load, penetration, accessibility and device tests; privacy review |
+| Provider spend grows | Persistent usage ledger and cost-aware quotas, explicit model policies | Reconciliation with billing and provider contracts |
+
+Do not enable multiple replicas or increase concurrency simply to claim scalability. The current pilot remains limited to 20 accounts/10 sessions; no production throughput or latency benchmark has been performed. Existing encrypted backups remain compatible. Measure memory, tail latency, store write amplification and provider costs with synthetic data before changing capacity.

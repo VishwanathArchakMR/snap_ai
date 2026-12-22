@@ -17,16 +17,17 @@ import {createWriteLimits} from './src/write-limits.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
-import {RequestError,readJson,authenticatedBody} from './src/http/request.mjs';
+import {RequestError,authenticatedBody,createBodyBudget} from './src/http/request.mjs';
 
 export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
-  const settings=launchSettings(env);
+  const settings=launchSettings(env),capacity=executionLimit(env);
   const limit=hourlyLimit??settings.hourlyLimit;
   const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
   const metrics=telemetry({log,write:logWrite});
-  const work=createExecution({limit:executionLimit(env),charge:access.charge});
-  const writes=createWriteLimits({now});
+  const work=createExecution({limit:capacity,charge:access.charge});
+  const writes=createWriteLimits({now}),bodies=createBodyBudget();
+  const publicBody=async(req,limit)=>{const body=await bodies.read(req,limit);if(!accounts.ready())throw new RequestError(503,'Account storage unavailable. Contact the operator.');return body;};
   const server=http.createServer({requestTimeout:40000,headersTimeout:10000,maxHeaderSize:16384},async(req,res)=>{
     metrics.attach(req,res);
     res.setHeader('Cache-Control','no-store');
@@ -41,14 +42,14 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot()});
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
     try{
       if(!accounts.ready())return json(503,{error:'Account storage unavailable. Contact the operator.'});
       if(req.method==='POST'&&path==='/api/v1/account/recover'){
-        const body=await readJson(req,4096);
+        const body=await publicBody(req,4096);
         if(work.busy)return json(409,{error:'Wait for active analysis to finish.'});
         if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
         const recovered=accounts.recover(body.username,body.recoveryCode,body.newPassword);
@@ -59,7 +60,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         return json(200,{recovered:true});
       }
       if(req.method==='POST'&&path==='/api/v1/account/login'){
-        const body=await readJson(req,4096);
+        const body=await publicBody(req,4096);
         if(!access.allowed())return json(429,{error:'Too many login attempts. Try later.'});
         const user=accounts.authenticate(body.username,body.password);
         if(!user){access.reject();return json(401,{error:'Invalid username or password.'});}
@@ -70,7 +71,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
         return json(200,{authenticated:true,user});
       }
       if(req.method==='POST'&&path==='/api/v1/login'){
-        const body=await readJson(req,2048),out=access.login(body.code);
+        const body=await publicBody(req,2048),out=access.login(body.code);
         if(out.status!==200)return json(out.status,{error:out.status===429?'Too many attempts or sessions. Try later.':'Invalid access code.'});
         const old=access.session(req.headers.cookie);if(old)access.logout(old.id);
         res.setHeader('Set-Cookie','snap_session='+out.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+out.maxAge);
@@ -79,7 +80,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       const session=access.session(req.headers.cookie);
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
-      const user=session.value.user,bodyOf=authenticatedBody(req,session,access);
+      const user=session.value.user,bodyOf=authenticatedBody(req,session,access,bodies.read,accounts.ready);
       return await dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,now,work,writes});
     }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
