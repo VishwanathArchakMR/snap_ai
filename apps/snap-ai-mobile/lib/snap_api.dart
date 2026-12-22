@@ -66,7 +66,7 @@ class SnapApi {
       if (res.statusCode >= 200 && res.statusCode < 300) {
         for (final cookie in res.cookies) {
           if (cookie.name == 'snap_session') {
-            _session = (!remote || cookie.secure) && RegExp(r'^[a-f0-9]{64}
+            _session = (!remote || cookie.secure) && RegExp(r'^[a-f0-9]{64}$').hasMatch(cookie.value)
                 ? cookie.value : null;
           }
         }
@@ -81,26 +81,6 @@ class SnapApi {
       on TimeoutException { throw const ApiException(504, 'Local backend timed out.'); }
       on HandshakeException { throw const ApiException(503, 'TLS certificate validation failed.'); }
       on SocketException { throw ApiException(503, remote?'Private HTTPS service unavailable. Check your approved network connection.':'Backend unavailable. Start it and run adb reverse tcp:8002 tcp:8002.'); }
-      on FormatException { throw const ApiException(502, 'Invalid backend response.'); }
-      on HttpException { throw const ApiException(502, 'Local connection failed.'); }
-  }
-  Future<Map<String, dynamic>> call(String path, [Map<String, dynamic>? body]) =>
-      request('api/v1/$path', body);
-}
-).hasMatch(cookie.value)
-                ? cookie.value : null;
-          }
-        }
-        return data;
-      }
-      if (res.statusCode == 401 &&
-          !['api/v1/login','api/v1/account/login','api/v1/account/delete','api/v1/account/password','api/v1/account/export','api/v1/account/recovery-code','api/v1/account/recover'].contains(path)) {
-        clearSession();
-      }
-      throw ApiException(res.statusCode, data['error']?.toString() ?? 'Request failed.');
-    } on ApiException { rethrow; }
-      on TimeoutException { throw const ApiException(504, 'Local backend timed out.'); }
-      on SocketException { throw const ApiException(503, 'Backend unavailable. Start it and run adb reverse tcp:8002 tcp:8002.'); }
       on FormatException { throw const ApiException(502, 'Invalid backend response.'); }
       on HttpException { throw const ApiException(502, 'Local connection failed.'); }
   }
