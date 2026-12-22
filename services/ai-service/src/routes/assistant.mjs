@@ -1,14 +1,13 @@
 import {proposePlan} from '../llm-planner.mjs';
-export async function assistant({req,path,json,bodyOf,user,accounts,now,session,access,env,fetchImpl,work}){
+export async function assistant({writes,req,path,json,bodyOf,user,accounts,now,session,access,env,fetchImpl,work}){
       if(path?.startsWith('/api/v1/assistant/')){
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         const action=path.slice('/api/v1/assistant/'.length);
         if(req.method==='GET'&&action==='workspace')return json(200,accounts.assistant.snapshot(user.id));
         if(req.method!=='POST')return json(404,{error:'Not found.'});
         const body=await bodyOf(8192);
-        const current=now(),times=(session.value.assistantWrites||[]).filter(x=>x>current-60000);
-        if(times.length>=30)return json(429,{error:'Assistant request limit reached.'});
-        times.push(current);session.value.assistantWrites=times;
+        const current=now();
+        if(!writes.allow('assistant',user.id))return json(429,{error:'Assistant request limit reached.'});session.value.assistantWrites=times;
         if(action==='plan'){
           if(body.mode!==undefined&&!['local','cloud'].includes(body.mode))return json(400,{error:'Invalid planner mode.'});
           const revision=(session.value.planRevision||0)+1;
@@ -16,10 +15,8 @@ export async function assistant({req,path,json,bodyOf,user,accounts,now,session,
           let plan;
           if(body.mode==='cloud'){
             if(body.consent!==true)return json(400,{error:'Consent is required to send the goal to the AI planner.'});
-            if(work.busy)return json(429,{error:'An analysis is already running.'});
-            if(!access.charge(user?.id||'guest'))return json(429,{error:'Hourly analysis limit reached.'});
-            work.busy=true;
-            try{plan=await proposePlan(body.goal,{env,fetchImpl,now});}finally{work.busy=false;}
+            const release=work.acquire(user.id,'planner');
+            try{plan=await proposePlan(body.goal,{env,fetchImpl,now});}finally{release();}
           }else plan=accounts.assistant.plan(body.goal);
           if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
           if(session.value.planRevision!==revision)return json(409,{error:'Plan replaced or cancelled.'});

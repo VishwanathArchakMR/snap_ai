@@ -25,21 +25,18 @@ export async function conversations({req,path,json,bodyOf,user,accounts,access,r
           const body=await bodyOf(2048);return json(200,accounts.renameConversation(user.id,cid,body.title));
         }
         if(req.method==='POST'&&action==='delete'){
-          await bodyOf(2048);if(work.busy)return json(409,{error:'Wait for active analysis to finish.'});
+          await bodyOf(2048);if(work.busyFor(user.id))return json(409,{error:'Wait for active analysis to finish.'});
           accounts.remove(user.id,cid);return json(200,{deleted:true});
         }
         if(req.method==='POST'&&action==='message'){
-          if(work.busy)return json(429,{error:'An analysis is already running.'});
-          work.busy=true;
+          const body=await bodyOf(Math.ceil(MAX_BYTES/3)*4+16384),conversation=accounts.get(user.id,cid);
+          if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
+          const release=work.acquire(user.id,'chat');
           try{
-            const body=await bodyOf(Math.ceil(MAX_BYTES/3)*4+16384),conversation=accounts.get(user.id,cid);
-            if(conversation.messages.length>=40)return json(409,{error:'Conversation full. Start a new one.'});
-            if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
-            if(!access.charge(user?.id||'guest'))return json(429,{error:'Hourly analysis limit reached.'});
             const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence,image:body.image,provider:body.provider,consentProvider:body.consentProvider},{env,fetchImpl});
             if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
             return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer,selectProvider(body.provider)));
-          }finally{work.busy=false;}
+          }finally{release();}
         }
         return json(404,{error:'Not found.'});
       }

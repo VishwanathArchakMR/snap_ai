@@ -12,6 +12,8 @@ import {telemetry} from './src/telemetry.mjs';
 import {ProviderError,providerCapabilities} from './src/providers.mjs';
 import {ExtractionError} from './src/document-extract.mjs';
 import {dispatch} from './src/routes/index.mjs';
+import {createExecution,executionLimit} from './src/execution.mjs';
+import {createWriteLimits} from './src/write-limits.mjs';
 
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/style.css',['style.css','text/css; charset=utf-8']]]);
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
@@ -23,8 +25,8 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
   const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
   const metrics=telemetry({log,write:logWrite});
-  const work={busy:false};
-  const socialWrites=new Map();
+  const work=createExecution({limit:executionLimit(env),charge:access.charge});
+  const writes=createWriteLimits({now});
   const server=http.createServer({requestTimeout:40000,headersTimeout:10000,maxHeaderSize:16384},async(req,res)=>{
     metrics.attach(req,res);
     res.setHeader('Cache-Control','no-store');
@@ -39,7 +41,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,metrics.snapshot());
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
@@ -78,7 +80,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user,bodyOf=authenticatedBody(req,session,access);
-      return await dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,now,work,socialWrites});
+      return await dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,now,work,writes});
     }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;
