@@ -1,8 +1,6 @@
 import {randomBytes,scryptSync,timingSafeEqual,createHash} from 'node:crypto';
-import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs';
-import {join} from 'node:path';
 import {community,removeCommunityAccount} from './community.mjs';
-import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
+import {openRepository} from './repository.mjs';
 import {createAssistant} from './assistant.mjs';
 import {createProgress} from './progress.mjs';
 import {createWellness} from './wellness.mjs';
@@ -21,27 +19,9 @@ const digest=value=>createHash('sha256').update(value).digest('hex');
 const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const dummySalt='00000000000000000000000000000000';
 export function createStore({dir,now=Date.now,storage='json',key}={}){
-  if(!['json','sqlite'].includes(storage))throw Error('Unsupported SNAP_STORAGE.');
-  if(key&&storage!=='sqlite')throw Error('SNAP_DATA_KEY requires SQLite storage.');
-  const database=storage==='sqlite'?openSQLite(dir,{key}):null;
-  if(!database&&dir&&existsSync(join(dir,SQLITE_FILE)))throw Error('SQLite store exists; use SNAP_STORAGE=sqlite to prevent stale JSON writes.');
-  const path=dir?join(dir,'accounts.json'):null;
-  let state={version:1,users:[]};
-  if(database)state=database.state;
-  else if(path){
-    mkdirSync(dir,{recursive:true,mode:0o700});
-    try{state=JSON.parse(readFileSync(path,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
-    validateState(state);
-  }
-  function commit(next){
-    if(database)database.commit(next);
-    else if(path){
-      const tmp=path+'.'+id()+'.tmp';
-      try{writeFileSync(tmp,JSON.stringify(next),{mode:0o600,flag:'wx'});renameSync(tmp,path);}
-      catch(e){try{unlinkSync(tmp);}catch{}throw e;}
-    }
-    state=next;
-  }
+  const database=openRepository({dir,storage,key});
+  let state=database.state;
+  function commit(next){database.commit(next);state=next;}
   const lookup=(state,user)=>state.users.find(x=>x.id===user);
   const userFor=(user)=>lookup(state,user)||fail(404,'Account not found.');
   const conversationFor=(state,user,cid)=>lookup(state,user)?.conversations.find(x=>x.id===cid)||fail(404,'Conversation not found.');
@@ -119,5 +99,5 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const library=createLibrary({read:()=>state,write:commit,fail,now});
   const learning=createLearning({read:()=>state,write:commit,fail,now});
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
-  return {wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:()=>database?database.ready():true,close:()=>database?.close()};
+  return {wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
 }

@@ -42,7 +42,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot()});
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }

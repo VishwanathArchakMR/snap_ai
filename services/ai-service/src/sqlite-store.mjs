@@ -13,6 +13,7 @@ export function openSQLite(dir,{key,initialState}={}){
  if(!dir)throw Error('SQLite requires a persistent data directory.');
  mkdirSync(dir,{recursive:true,mode:0o700});
  const path=join(dir,SQLITE_FILE),legacy=join(dir,'accounts.json');
+ if(existsSync(join(dir,'accounts-v2.sqlite')))throw Error('Partitioned SQLite store exists; migrate offline.');
  // Node >=22.13 is required for the bundled SQLite module.
  if(codec.encrypted&&existsSync(legacy))throw Error('Legacy JSON found. Migrate offline into a separate encrypted directory.');
  if(initialState!==undefined&&existsSync(path))throw Error('Import destination already exists.');
