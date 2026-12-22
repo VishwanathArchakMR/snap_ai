@@ -1,7 +1,7 @@
 import {createCipheriv,createDecipheriv,randomBytes} from 'node:crypto';
 const prefix='snap-encrypted-v1:';
-const aad=Buffer.from('SNAP.AI account store v1');
-export function stateCodec(keyHex){
+export function stateCodec(keyHex,context='SNAP.AI account store v1'){
+ const aad=Buffer.from(context,'utf8');
  if(keyHex!==undefined&&keyHex!==''&&(typeof keyHex!=='string'||!/^[0-9a-f]{64}$/i.test(keyHex)))throw Error('SNAP_DATA_KEY must be a 32-byte hex key.');
  const key=keyHex?Buffer.from(keyHex,'hex'):null;
  return {encrypted:!!key,encode(state){
