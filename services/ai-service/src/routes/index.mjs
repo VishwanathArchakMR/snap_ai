@@ -13,7 +13,7 @@ import {conversations} from './conversations.mjs';
 import {history} from './history.mjs';
 import {vision} from './vision.mjs';
 const routes=[
- [path=>path.startsWith('/api/v1/account/')&&['password','export','recovery-code'].includes(path.split('/').at(-1)),account],
+ [path=>path.startsWith('/api/v1/account/')&&['password','export','recovery-code','operations'].includes(path.split('/').at(-1)),account],
  [path=>path.startsWith('/api/v1/wellness/'),wellness],
  [path=>path.startsWith('/api/v1/learning/'),learning],
  [path=>path.startsWith('/api/v1/library/'),library],

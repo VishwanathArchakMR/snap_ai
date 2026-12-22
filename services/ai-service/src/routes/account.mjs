@@ -1,4 +1,8 @@
 export async function account({req,path,json,bodyOf,user,accounts,access,res,work}){
+      if(req.method==='GET'&&path==='/api/v1/account/operations'){
+        if(!user)return json(403,{error:'Sign in to a persistent account first.'});
+        return json(200,{windowMinutes:60,operations:accounts.executionLedger.recent(user.id),notice:'Settled means execution ended, not that it succeeded. Interrupted work is never replayed automatically. Admission counts are not provider billing.'});
+      }
       if(req.method==='POST'&&['/api/v1/account/password','/api/v1/account/export','/api/v1/account/recovery-code'].includes(path)){
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         const body=await bodyOf(4096);
