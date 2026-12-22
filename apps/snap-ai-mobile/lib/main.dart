@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kReleaseMode;
@@ -58,6 +59,14 @@ class _WorkspaceState extends State<Workspace> {
   static const providerNames={'openai':'OpenAI','gemini':'Gemini (Google)','claude':'Claude (Anthropic)'};
   String health='Checking backend';
   Uint8List? image,chatImage;
+  String? retryId,retryConversation,retryMessage,retryProvider;
+  Uint8List? retryImage;
+  String chatRequestId(){
+    final cid=chat!['id'].toString();
+    if(retryId!=null&&retryConversation==cid&&retryMessage==message.text&&retryProvider==chatProvider&&identical(retryImage,chatImage))return retryId!;
+    final random=Random.secure();retryId=List.generate(16,(_)=>random.nextInt(256).toRadixString(16).padLeft(2,'0')).join();retryConversation=cid;retryMessage=message.text;retryProvider=chatProvider;retryImage=chatImage;return retryId!;
+  }
+  void clearRetry(){retryId=null;retryConversation=null;retryMessage=null;retryProvider=null;retryImage=null;}
   String? mime,chatMime;
   Map<String,dynamic>? analysis, discovery, chat;
   List<dynamic> history=[], chats=[];
@@ -76,7 +85,7 @@ class _WorkspaceState extends State<Workspace> {
     api.close();super.dispose();
   }
   void reset(){
-    api.clearSession();signed=false;recovering=false;user=null;tab=6;libraryQuery='';assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
+    clearRetry();api.clearSession();signed=false;recovering=false;user=null;tab=6;libraryQuery='';assistantGoal='';assistantMode='local';engine='metadata';visionProvider='openai';chatProvider='openai';consent=false;remember=false;chatConsent=false;
     image=null;mime=null;chatImage=null;chatMime=null;analysis=null;discovery=null;chat=null;history=[];chats=[];preferences={};
     for(final c in [code,username,password,question,query,title,message,invitation,recovery,replacement]){c.clear();}
   }
@@ -223,7 +232,8 @@ class _WorkspaceState extends State<Workspace> {
         if(chatImage!=null)...[Image.memory(chatImage!,height:140,fit:BoxFit.contain,cacheWidth:600,errorBuilder:(context,error,stack)=>const Text('Preview unavailable.')),button('Remove attachment',() async {if(mounted)setState((){chatImage=null;chatMime=null;chatConsent=false;});})],
         providerPicker(chatProvider,chatImage!=null,(v){chatProvider=v;chatConsent=false;}),
         toggle('Send message, selected image, attached evidence and recent context (including other providers’ replies) to '+providerNames[chatProvider]!+'. Provider terms and charges apply.',chatConsent,(v)=>chatConsent=v),
-        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'message':message.text,'provider':chatProvider,'consentProvider':chatProvider,'consent':chatConsent,if(chatImage!=null)'image':'data:$chatMime;base64,${base64Encode(chatImage!)}'});if(mounted)setState((){chat=d;message.clear();chatImage=null;chatMime=null;});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
+        button('Send',() async {try{final d=await api.call("conversations/${chat!['id']}/message",{'requestId':chatRequestId(),'message':message.text,'provider':chatProvider,'consentProvider':chatProvider,'consent':chatConsent,if(chatImage!=null)'image':'data:$chatMime;base64,${base64Encode(chatImage!)}'});if(mounted)setState((){clearRetry();chat=d;message.clear();chatImage=null;chatMime=null;});await refresh();}finally{if(mounted)setState(()=>chatConsent=false);}}),
+        if(retryId!=null&&retryConversation==chat?['id'])button('Start fresh request',() async{if(await confirm('The previous request may have reached the provider. Accept possible repeat charges?')&&mounted)setState((){clearRetry();chatConsent=false;});}),
         button('Delete conversation',() async {if(!await confirm('Delete this saved conversation?'))return;await api.call("conversations/${chat!['id']}/delete",{});if(mounted)setState((){chat=null;chatImage=null;chatMime=null;chatConsent=false;});await refresh();}),
       ]),
     ]);

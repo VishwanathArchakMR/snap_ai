@@ -133,7 +133,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 21. Fixed-host HTTPS Android client, gateway test correction and local signed release bundle tooling (all six CI jobs passed).
 22. Modular domain routing, shared request/session protection, bounded execution and account-level rate limiting (all six CI jobs passed).
 23. Pluggable persistence repository, encrypted per-account SQLite partitions and reversible migration (all seven CI jobs passed).
-24. Persistent admission quotas, interrupted-work recovery and account-scoped operational history (CI pending).
+24. Persistent admission quotas, interrupted-work recovery and account-scoped operational history (all seven CI jobs passed).
+25. Durable chat request claims and retry-safe web/Android submission (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 
