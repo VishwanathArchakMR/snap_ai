@@ -21,3 +21,11 @@ next-env.d.ts
 .snap-models/
 .snap-venv/
 __pycache__/
+
+# Never commit Android signing material or local release outputs.
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+/snap-release/

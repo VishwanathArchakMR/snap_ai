@@ -47,4 +47,25 @@ if not any(p.get("{" + ns + "}name") == "android.permission.INTERNET" for p in m
 main_root.find("application").set("{" + ns + "}usesCleartextTraffic", "false")
 main_root.find("application").set("{" + ns + "}label", "Snap AI")
 tree.write(main_manifest, encoding="utf-8", xml_declaration=True)
-print("Android development project generated:", target)
+# Never allow a release variant to inherit the generated debug signing key.
+gradle = target / "android/app/build.gradle.kts"
+text = gradle.read_text(encoding="utf-8")
+anchor = "    buildTypes {"
+debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
+if text.count(anchor) != 1 or text.count(debug_signing) != 1:
+    sys.exit("Unexpected Flutter Gradle template. Review release signing setup.")
+text = text.replace(anchor, """    signingConfigs {
+        val names = listOf("SNAP_KEYSTORE", "SNAP_STORE_PASSWORD", "SNAP_KEY_ALIAS", "SNAP_KEY_PASSWORD")
+        if (names.all { !System.getenv(it).isNullOrBlank() }) {
+            create("release") {
+                storeFile = file(System.getenv("SNAP_KEYSTORE"))
+                storePassword = System.getenv("SNAP_STORE_PASSWORD")
+                keyAlias = System.getenv("SNAP_KEY_ALIAS")
+                keyPassword = System.getenv("SNAP_KEY_PASSWORD")
+            }
+        }
+    }
+""" + anchor)
+text = text.replace(debug_signing, 'signingConfig = signingConfigs.findByName("release")')
+gradle.write_text(text, encoding="utf-8")
+print("Android project generated:", target)

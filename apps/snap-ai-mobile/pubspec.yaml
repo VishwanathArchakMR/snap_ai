@@ -1,7 +1,7 @@
 name: snap_ai_mobile
-description: Local Android development client for Snap AI
+description: Private beta Android client for Snap AI
 publish_to: none
-version: 0.6.0+1
+version: 0.7.0+2
 environment:
   sdk: '>=3.9.0 <4.0.0'
 dependencies:

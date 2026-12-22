@@ -129,7 +129,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 17. BM25 retrieval, private document import and organization, source-linked flashcards and spaced reviews (all six CI jobs passed).
 18. Private wellness journal, activity goals and weekly self-reported summaries in web and Android (all six CI jobs passed).
 19. Launch safeguards: encrypted SQLite, account security/export, offline moderation, backup verification and closed-beta configuration gate (all six CI jobs passed).
-20. Single-use beta invitations, one-time recovery codes, web/Android onboarding and opt-in private HTTPS gateway controls (CI pending).
+20. Single-use beta invitations, one-time recovery codes, web/Android onboarding and opt-in private HTTPS gateway controls (five jobs passed; gateway integration test failed).
+21. Fixed-host HTTPS Android client, gateway test correction and local signed release bundle tooling (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 

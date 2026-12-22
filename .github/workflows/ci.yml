@@ -80,6 +80,18 @@ jobs:
           name: snap-ai-android-debug
           path: apps/snap-ai-mobile/.mobile-build/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+      - name: Verify release bundle with disposable CI signing key
+        env:
+          SNAP_HTTPS_ORIGIN: https://beta.example.invalid
+          SNAP_STORE_PASSWORD: synthetic-ci-password
+          SNAP_KEY_PASSWORD: synthetic-ci-password
+          SNAP_KEY_ALIAS: ci-test
+        run: |
+          export SNAP_KEYSTORE="$RUNNER_TEMP/snap-ci-signing.p12"
+          keytool -genkeypair -noprompt -alias "$SNAP_KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI TEST ONLY" -storetype PKCS12 -keystore "$SNAP_KEYSTORE" -storepass:env SNAP_STORE_PASSWORD -keypass:env SNAP_KEY_PASSWORD
+          python3 tool/build_release.py
+          rm -f "$SNAP_KEYSTORE"
+          rm -rf ../../snap-release
   private-deployment:
     runs-on: ubuntu-latest
     timeout-minutes: 15
