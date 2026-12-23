@@ -152,6 +152,7 @@ jobs:
       PLATFORM_REDIS_PASSWORD: synthetic_ci_redis_password
       PLATFORM_OPERATOR_TOKEN: synthetic-ci-operator-token-1234567890123456
       SNAP_PLATFORM_RANK_TOKEN: synthetic-ci-ranking-token-1234567890123456
+      SNAP_SHARED_AUTH_TOKEN: synthetic-ci-pilot-auth-token-1234567890123456
       COMPOSE_PROJECT_NAME: snap-platform-ci
     steps:
       - uses: actions/checkout@v4

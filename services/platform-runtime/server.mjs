@@ -5,10 +5,13 @@ import {connectSessions,sessions} from './sessions.mjs';
 import {enqueue,cancel,search,uuid,rankTransient} from './jobs.mjs';
 import {billingConfig,checkout,verifyEvent,applyEvent} from './billing.mjs';
 import {embeddings} from './embeddings.mjs';
-const env=process.env,operator=env.SNAP_PLATFORM_OPERATOR_TOKEN,rankToken=env.SNAP_PLATFORM_RANK_TOKEN;
+import {pilotAuth} from './pilot-auth.mjs';
+const env=process.env,operator=env.SNAP_PLATFORM_OPERATOR_TOKEN,rankToken=env.SNAP_PLATFORM_RANK_TOKEN,authToken=env.SNAP_SHARED_AUTH_TOKEN;
+if(authToken&&(authToken.length<32||authToken===operator||authToken===rankToken))throw Error('Use a distinct private authentication credential.');
 if(rankToken&&(rankToken.length<32||rankToken===operator))throw Error('Use a distinct private rank token of at least 32 characters.');
 if(!operator||operator.length<32)throw Error('SNAP_PLATFORM_OPERATOR_TOKEN of at least 32 characters required.');
 const billing=billingConfig(env),db=pool(),redis=await connectSessions(env),session=sessions(redis);
+const authenticatePilot=pilotAuth(redis);
 const hash=v=>createHash('sha256').update(v).digest();
 const privileged=token=>typeof token==='string'&&timingSafeEqual(hash(token),hash(operator));
 let requests=0,errors=0,bodyReaders=0;
@@ -35,6 +38,11 @@ const server=http.createServer({requestTimeout:15000,headersTimeout:5000,maxHead
    return send(200,await applyEvent(db,billing,event));
   }
   const token=typeof req.headers.authorization==='string'&&req.headers.authorization.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
+  if(path==='/internal/pilot-auth'){
+   if(req.method!=='POST')return send(404,{error:'Not found.'});
+   if(!authToken||typeof token!=='string'||!timingSafeEqual(hash(token),hash(authToken)))return send(401,{error:'Authentication service credential required.'});
+   const result=await authenticatePilot(await jsonBody(req,4096));return send(result.status===429?429:200,result);
+  }
   if(path==='/internal/rank'){
    if(req.method!=='POST')return send(404,{error:'Not found.'});
    if(!rankToken||typeof token!=='string'||!timingSafeEqual(hash(token),hash(rankToken)))return send(401,{error:'Ranking credential required.'});

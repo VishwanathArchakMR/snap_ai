@@ -7,6 +7,7 @@ x-runtime: &runtime
     DATABASE_URL: "postgresql://snap:${PLATFORM_DB_PASSWORD:?Set a URL-safe database password}@postgres:5432/snap"
     REDIS_URL: "redis://:${PLATFORM_REDIS_PASSWORD:?Set a URL-safe Redis password}@redis:6379"
     SNAP_PLATFORM_OPERATOR_TOKEN: "${PLATFORM_OPERATOR_TOKEN:?Set a private operator token}"
+    SNAP_SHARED_AUTH_TOKEN: "${SNAP_SHARED_AUTH_TOKEN:-}"
     SNAP_PLATFORM_RANK_TOKEN: "${SNAP_PLATFORM_RANK_TOKEN:-}"
     SNAP_PLATFORM_BIND: "0.0.0.0"
     SNAP_EMBEDDING_OPENAI_KEY: "${SNAP_EMBEDDING_OPENAI_KEY:-}"
