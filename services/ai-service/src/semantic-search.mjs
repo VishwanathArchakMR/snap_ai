@@ -2,7 +2,9 @@ import {createHash} from 'node:crypto';
 import {rank,terms} from './retrieval.mjs';
 import {RequestError} from './http/request.mjs';
 const fail=(status,message)=>{throw new RequestError(status,message);};
-export const semanticConfigured=env=>!!(env.OPENAI_API_KEY&&typeof env.SNAP_PLATFORM_RANK_TOKEN==='string'&&env.SNAP_PLATFORM_RANK_TOKEN.length>=32);
+const endpoints={host:'http://127.0.0.1:8010/internal/rank','private-compose':'http://snap-platform-ranker:8010/internal/rank'};
+const endpoint=env=>Object.hasOwn(endpoints,env.SNAP_PLATFORM_RANK_TRANSPORT||'host')?endpoints[env.SNAP_PLATFORM_RANK_TRANSPORT||'host']:null;
+export const semanticConfigured=env=>!!(endpoint(env)&&env.OPENAI_API_KEY&&typeof env.SNAP_PLATFORM_RANK_TOKEN==='string'&&env.SNAP_PLATFORM_RANK_TOKEN.length>=32);
 const digest=chunks=>createHash('sha256').update(JSON.stringify(chunks)).digest('hex');
 const validVector=v=>Array.isArray(v)&&v.length===1536&&v.every(n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=1e6)&&v.some(n=>n!==0);
 export function semanticPreviewValid(library,user,preview){
@@ -25,7 +27,7 @@ export async function semanticSearch(library,user,body,{env,fetchImpl=fetch,rank
  const lexicalRanks=chunks.map(c=>{const i=lexical.findIndex(x=>x.documentId===c.documentId&&x.startLine===c.startLine&&x.offset===c.offset);return i<0?null:i+1;});
  // Fixed private destination, never supplied by the user. Only vectors and ranks
  // cross this boundary; no raw source text, account ID, or persistent index.
- const ranked=await rankFetch('http://127.0.0.1:8010/internal/rank',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.SNAP_PLATFORM_RANK_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({query:ordered[0].embedding,vectors:ordered.slice(1).map(x=>x.embedding),lexicalRanks})});
+ const ranked=await rankFetch(endpoint(env),{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.SNAP_PLATFORM_RANK_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({query:ordered[0].embedding,vectors:ordered.slice(1).map(x=>x.embedding),lexicalRanks})});
  if(!ranked.ok)fail(502,'Private vector ranking unavailable. Use local search explicitly.');
  const result=await ranked.json();
  if(!Array.isArray(result.indices)||result.indices.length>5||new Set(result.indices).size!==result.indices.length||result.indices.some(i=>!Number.isInteger(i)||i<0||i>=chunks.length))fail(502,'Invalid vector ranking response.');

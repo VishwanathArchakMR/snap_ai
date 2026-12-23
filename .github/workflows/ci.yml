@@ -159,11 +159,14 @@ jobs:
         with:
           node-version: '22'
       - run: docker compose -f deploy/platform/compose.yaml config --quiet
+      - run: docker compose -f deploy/platform/compose.yaml -f deploy/platform/ranking-network.yaml config --quiet
+      - run: SNAP_ACCESS_CODE=synthetic-ci-access-code-123456789 docker compose -f deploy/pilot/compose.yaml -f deploy/pilot/ranking-network.yaml config --quiet
       - run: docker compose -f deploy/platform/compose.yaml up -d --wait postgres redis
       - run: docker compose -f deploy/platform/compose.yaml build runtime
       - run: docker compose -f deploy/platform/compose.yaml run --rm --no-deps runtime npm test
       - run: docker compose -f deploy/platform/compose.yaml up -d --build --wait runtime worker prometheus
       - run: node deploy/platform/smoke.mjs
+      - run: node deploy/platform/library-integration.mjs
       - run: curl -fsS http://127.0.0.1:9090/-/ready
       - if: failure()
         run: docker compose -f deploy/platform/compose.yaml logs --tail 100

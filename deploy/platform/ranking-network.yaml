@@ -1,0 +1,11 @@
+# Optional isolated network for the existing pilot -> platform vector-ranking API.
+services:
+  runtime:
+    networks:
+      default: {}
+      ranking:
+        aliases: [snap-platform-ranker]
+networks:
+  ranking:
+    name: snap-private-ranking
+    external: true

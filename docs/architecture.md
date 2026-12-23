@@ -59,3 +59,7 @@ The in-process work coordinator now obtains an admission ID from the persistent 
 ## Phase 26: asynchronous platform boundary
 
 [Platform runtime](platform-runtime.md) is an opt-in separate PostgreSQL/Redis service with normalized document/index/job/subscription tables and durable local indexing jobs. Existing product persistence and authentication remain on the established SQLite backend. The product's router now recommends the lowest estimated priced configured provider when all candidate prices are available, while preserving user selection and consent. Provider usage is normalized and monthly totals persisted in the existing repository; estimates do not reconcile billing. The separate runtime provides test-mode subscription processing and Prometheus scraping. No public hosting or cross-store identity migration is implied.
+
+## Phase 27: first cross-service intelligence integration
+
+The existing library calls the platform's transient PostgreSQL cosine ranking API with a separate least-privilege ranking credential. Embeddings are generated only after explicit user approval, and raw source text never enters the platform database. Exact excerpts are reconstructed in the existing backend and source digests protect answer/card previews against deletion or edits. Local retrieval remains the default. The new optional Docker network connects the ranker and pilot on one private host without exposing the databases or broad operator credentials. See [platform runtime integration](platform-runtime.md). Full account/authentication migration remains outstanding.

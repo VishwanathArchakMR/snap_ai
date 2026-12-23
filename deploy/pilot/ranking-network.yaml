@@ -1,0 +1,13 @@
+# Optional: connect only the backend (and its shared loopback web service) to the ranker.
+services:
+  backend:
+    environment:
+      SNAP_PLATFORM_RANK_TOKEN: "${SNAP_PLATFORM_RANK_TOKEN:?Set the same distinct ranking token as platform}"
+      SNAP_PLATFORM_RANK_TRANSPORT: private-compose
+    networks:
+      default: {}
+      ranking: {}
+networks:
+  ranking:
+    name: snap-private-ranking
+    external: true
