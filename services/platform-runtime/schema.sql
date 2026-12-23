@@ -35,3 +35,20 @@ CREATE TABLE IF NOT EXISTS subscriptions (
  subscription_id text UNIQUE NOT NULL, status text NOT NULL, price_id text NOT NULL,
  event_created bigint NOT NULL
 );
+
+-- Encrypted migration repository, separate from the active workspace runtime.
+CREATE TABLE IF NOT EXISTS account_snapshots (
+ id uuid PRIMARY KEY, revision bigint NOT NULL CHECK(revision>=0), manifest text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS account_snapshot_users (
+ snapshot_id uuid NOT NULL REFERENCES account_snapshots(id) ON DELETE CASCADE,
+ account_id text NOT NULL CHECK(account_id ~ '^[a-f0-9]{32}$'), ordinal integer NOT NULL CHECK(ordinal>=0),
+ payload text NOT NULL, PRIMARY KEY(snapshot_id,account_id), UNIQUE(snapshot_id,ordinal)
+);
+CREATE TABLE IF NOT EXISTS account_snapshot_records (
+ snapshot_id uuid NOT NULL, account_id text NOT NULL,
+ domain text NOT NULL CHECK(domain IN ('conversations','documents','cards','progress','notes','tasks','receipts','wellnessDays')),
+ ordinal integer NOT NULL CHECK(ordinal>=0), payload text NOT NULL,
+ PRIMARY KEY(snapshot_id,account_id,domain,ordinal),
+ FOREIGN KEY(snapshot_id,account_id) REFERENCES account_snapshot_users(snapshot_id,account_id) ON DELETE CASCADE
+);
