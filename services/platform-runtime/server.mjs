@@ -5,7 +5,8 @@ import {connectSessions,sessions} from './sessions.mjs';
 import {enqueue,cancel,search,uuid,rankTransient} from './jobs.mjs';
 import {billingConfig,checkout,verifyEvent,applyEvent} from './billing.mjs';
 import {embeddings} from './embeddings.mjs';
-const env=process.env,operator=env.SNAP_PLATFORM_OPERATOR_TOKEN;
+const env=process.env,operator=env.SNAP_PLATFORM_OPERATOR_TOKEN,rankToken=env.SNAP_PLATFORM_RANK_TOKEN;
+if(rankToken&&(rankToken.length<32||rankToken===operator))throw Error('Use a distinct private rank token of at least 32 characters.');
 if(!operator||operator.length<32)throw Error('SNAP_PLATFORM_OPERATOR_TOKEN of at least 32 characters required.');
 const billing=billingConfig(env),db=pool(),redis=await connectSessions(env),session=sessions(redis);
 const hash=v=>createHash('sha256').update(v).digest();
@@ -34,10 +35,14 @@ const server=http.createServer({requestTimeout:15000,headersTimeout:5000,maxHead
    return send(200,await applyEvent(db,billing,event));
   }
   const token=typeof req.headers.authorization==='string'&&req.headers.authorization.startsWith('Bearer ')?req.headers.authorization.slice(7):null;
+  if(path==='/internal/rank'){
+   if(req.method!=='POST')return send(404,{error:'Not found.'});
+   if(!rankToken||typeof token!=='string'||!timingSafeEqual(hash(token),hash(rankToken)))return send(401,{error:'Ranking credential required.'});
+   return send(200,await rankTransient(db,await jsonBody(req,1024*1024)));
+  }
   if(privileged(token)){
    if(req.method!=='POST')return send(404,{error:'Not found.'});
    if(path==='/operator/workspaces'){const id=randomUUID();await db.query('INSERT INTO workspaces(id) VALUES($1)',[id]);return send(201,{id});}
-   if(path==='/operator/rank')return send(200,await rankTransient(db,await jsonBody(req,1024*1024)));
    const b=await jsonBody(req,4096);
    if(!uuid(b.workspace)||!(await db.query('SELECT 1 FROM workspaces WHERE id=$1',[b.workspace])).rowCount)return send(404,{error:'Workspace not found.'});
    if(path==='/operator/sessions')return send(201,{token:await session.issue(b.workspace)});

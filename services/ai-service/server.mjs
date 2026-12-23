@@ -20,7 +20,7 @@ const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js'
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
 import {RequestError,authenticatedBody,createBodyBudget} from './src/http/request.mjs';
 
-export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
+export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const settings=launchSettings(env),capacity=executionLimit(env);
   priceCatalog(env);
   const limit=hourlyLimit??settings.hourlyLimit;
@@ -95,7 +95,7 @@ export function createServer({env=process.env,fetchImpl=fetch,passcode=env.SNAP_
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user,bodyOf=authenticatedBody(req,session,access,bodies.read,accounts.ready);
-      return await dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,now,work,writes});
+      return await dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,rankFetchImpl,now,work,writes});
     }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;

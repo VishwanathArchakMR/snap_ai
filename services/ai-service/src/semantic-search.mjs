@@ -25,7 +25,7 @@ export async function semanticSearch(library,user,body,{env,fetchImpl=fetch,rank
  const lexicalRanks=chunks.map(c=>{const i=lexical.findIndex(x=>x.documentId===c.documentId&&x.startLine===c.startLine&&x.offset===c.offset);return i<0?null:i+1;});
  // Fixed private destination, never supplied by the user. Only vectors and ranks
  // cross this boundary; no raw source text, account ID, or persistent index.
- const ranked=await rankFetch('http://127.0.0.1:8010/operator/rank',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.SNAP_PLATFORM_RANK_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({query:ordered[0].embedding,vectors:ordered.slice(1).map(x=>x.embedding),lexicalRanks})});
+ const ranked=await rankFetch('http://127.0.0.1:8010/internal/rank',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:'Bearer '+env.SNAP_PLATFORM_RANK_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({query:ordered[0].embedding,vectors:ordered.slice(1).map(x=>x.embedding),lexicalRanks})});
  if(!ranked.ok)fail(502,'Private vector ranking unavailable. Use local search explicitly.');
  const result=await ranked.json();
  if(!Array.isArray(result.indices)||result.indices.length>5||new Set(result.indices).size!==result.indices.length||result.indices.some(i=>!Number.isInteger(i)||i<0||i>=chunks.length))fail(502,'Invalid vector ranking response.');

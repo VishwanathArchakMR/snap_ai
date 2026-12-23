@@ -15,18 +15,18 @@ class _MobileLibraryState extends State<MobileLibrary>{
  List<dynamic> documents=[];
  Map<String,dynamic>? preview,answer,view;
  String scope='',provider='openai',error='';
- bool busy=false,save=false,consent=false;
+ bool busy=false,save=false,consent=false,semantic=false,embeddingConsent=false;
  static const names={'openai':'OpenAI','gemini':'Gemini','claude':'Claude'};
  @override
  void initState(){super.initState();query.text=widget.initialQuery;for(final p in widget.providers){if(p['chat']==true){provider=p['id'].toString();break;}}run(refresh);}
  @override
  void dispose(){title.dispose();text.dispose();query.dispose();super.dispose();}
- Future<void> refresh() async{final d=await widget.api.call('library/list');if(mounted)setState(()=>documents=d['documents'] as List);}
+ Future<void> refresh() async{final d=await widget.api.call('library/list');if(mounted)setState((){documents=d['documents'] as List;semantic=d['semanticConfigured']==true;});}
  Future<void> run(Future<void> Function() fn) async{
   if(busy)return;setState((){busy=true;error='';});
   try{await fn();}on ApiException catch(e){if(mounted){if(e.status==401&&!widget.api.hasSession)widget.onSessionExpired();else setState(()=>error=e.message);}}catch(_){if(mounted)setState(()=>error='Library operation failed.');}finally{if(mounted)setState(()=>busy=false);}
  }
- void invalidate(){preview=null;answer=null;consent=false;}
+ void invalidate(){preview=null;answer=null;consent=false;embeddingConsent=false;}
  Widget panel(List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children)));
  Widget action(String label,Future<void> Function() fn,{bool available=true})=>FilledButton(onPressed:busy||!available?null:()=>run(fn),child:Text(label));
  Future<void> editMetadata(dynamic d) async{
@@ -55,6 +55,11 @@ class _MobileLibraryState extends State<MobileLibrary>{
    TextField(controller:query,maxLength:500,maxLines:3,enabled:!busy,decoration:const InputDecoration(labelText:'Question or keywords'),onChanged:(_)=>setState(invalidate)),
    DropdownButton<String>(isExpanded:true,value:documents.any((d)=>d['id']==scope)?scope:'',items:[const DropdownMenuItem(value:'',child:Text('All documents')),...documents.map((d)=>DropdownMenuItem(value:d['id'].toString(),child:Text(d['title'].toString(),overflow:TextOverflow.ellipsis)))],onChanged:busy?null:(v)=>setState((){scope=v??'';invalidate();})),
    action('Find source excerpts',() async{setState(invalidate);final d=await widget.api.call('library/search',{'query':query.text,if(scope.isNotEmpty)'documentId':scope});if(mounted)setState(()=>preview=d);}),
+   if(semantic)...[
+    const Text('Optional hybrid search: select a short document. Your query and up to 15 excerpts are sent to OpenAI for embeddings; provider terms and charges apply. The private ranking engine does not save vectors.'),
+    CheckboxListTile(title:const Text('Approve embedding this query and selected document'),value:embeddingConsent,onChanged:busy||scope.isEmpty?null:(v)=>setState(()=>embeddingConsent=v??false)),
+    action('Find semantic matches',() async{final approved=embeddingConsent;setState(invalidate);final d=await widget.api.call('library/search',{'query':query.text,'documentId':scope,'mode':'hybrid','embeddingConsent':approved});if(mounted)setState(()=>preview=d);},available:scope.isNotEmpty&&embeddingConsent),
+   ],
    if(preview!=null)...[
     Text(preview!['notice'].toString()),...passages(preview!['results'] as List),
     if((preview!['results'] as List).isNotEmpty)...[

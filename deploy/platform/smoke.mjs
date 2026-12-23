@@ -14,6 +14,11 @@ assert.equal((await call('/search',token,{query:'reliable',embedding})).data.res
 assert.equal((await call('/search',other,{query:'reliable',embedding})).data.results.length,0);
 assert.equal((await call('/billing/test/checkout',token,{requestKey:'smoke-request-12345678'})).status,503);
 assert.match(await (await fetch(root+'/metrics')).text(),/snap_platform_jobs/);
+const rankToken=process.env.SNAP_PLATFORM_RANK_TOKEN;
+const ranking={query:embedding,vectors:[embedding],lexicalRanks:[null]};
+assert.equal((await call('/internal/rank',operator,ranking)).status,401);
+assert.equal((await call('/operator/workspaces',rankToken,{})).status,401);
+assert.deepEqual((await call('/internal/rank',rankToken,ranking)).data.indices,[0]);
 await call('/operator/revoke',operator,{workspace:a.data.id});assert.equal((await call('/jobs',token)).status,401);
 await call('/operator/delete',operator,{workspace:a.data.id});await call('/operator/delete',operator,{workspace:b.data.id});
 console.log('Private platform HTTP, durable worker, tenant isolation and revocation verified.');

@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {selectProvider,providerConsent,generate} from '../providers.mjs';
 import {extractDocument} from '../document-extract.mjs';
 import {semanticConfigured,semanticSearch,semanticPreviewValid} from '../semantic-search.mjs';
-export async function library({writes,req,path,json,bodyOf,user,accounts,now,session,access,env,fetchImpl,work}){
+export async function library({writes,req,path,json,bodyOf,user,accounts,now,session,access,env,fetchImpl,rankFetchImpl,work}){
       if(path?.startsWith('/api/v1/library/')){
         if(!user)return json(403,{error:'Sign in to use your private document library.'});
         const action=path.slice('/api/v1/library/'.length);
@@ -46,7 +46,7 @@ export async function library({writes,req,path,json,bodyOf,user,accounts,now,ses
           let result;
           if(body.mode==='hybrid'){
             const release=work.acquire(user.id,'semantic-search');
-            try{result=await semanticSearch(accounts.library,user.id,body,{env,fetchImpl});
+            try{result=await semanticSearch(accounts.library,user.id,body,{env,fetchImpl,rankFetch:rankFetchImpl});
               if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
               if(!semanticPreviewValid(accounts.library,user.id,result))return json(409,{error:'Sources changed. Search again.'});
             }finally{release();}
