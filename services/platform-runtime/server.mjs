@@ -2,7 +2,7 @@ import http from 'node:http';
 import {randomUUID,createHash,timingSafeEqual} from 'node:crypto';
 import {pool} from './db.mjs';
 import {connectSessions,sessions} from './sessions.mjs';
-import {enqueue,cancel,search,uuid} from './jobs.mjs';
+import {enqueue,cancel,search,uuid,rankTransient} from './jobs.mjs';
 import {billingConfig,checkout,verifyEvent,applyEvent} from './billing.mjs';
 import {embeddings} from './embeddings.mjs';
 const env=process.env,operator=env.SNAP_PLATFORM_OPERATOR_TOKEN;
@@ -37,6 +37,7 @@ const server=http.createServer({requestTimeout:15000,headersTimeout:5000,maxHead
   if(privileged(token)){
    if(req.method!=='POST')return send(404,{error:'Not found.'});
    if(path==='/operator/workspaces'){const id=randomUUID();await db.query('INSERT INTO workspaces(id) VALUES($1)',[id]);return send(201,{id});}
+   if(path==='/operator/rank')return send(200,await rankTransient(db,await jsonBody(req,1024*1024)));
    const b=await jsonBody(req,4096);
    if(!uuid(b.workspace)||!(await db.query('SELECT 1 FROM workspaces WHERE id=$1',[b.workspace])).rowCount)return send(404,{error:'Workspace not found.'});
    if(path==='/operator/sessions')return send(201,{token:await session.issue(b.workspace)});

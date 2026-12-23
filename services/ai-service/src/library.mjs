@@ -22,11 +22,8 @@ export function createLibrary({read,write,fail,now=Date.now}){
  function get(u,id){const d=docs(read(),u).find(d=>d.id===id);if(!d)fail(404,'Document not found.');return {...meta(d),text:d.text};}
  function exportAll(u){return {version:1,exportedAt:new Date(now()).toISOString(),documents:docs(read(),u).map(d=>({...meta(d),text:d.text}))};}
  function remove(u,id){get(u,id);const next=structuredClone(read());const account=owner(next,u);account.documents=docs(next,u).filter(d=>d.id!==id);if(account.cards)account.cards=account.cards.filter(c=>c.source?.documentId!==id);write(next);return list(u);}
- function search(u,query,documentId){
-  if(typeof query!=='string'||!query.trim()||query.length>500)fail(400,'Enter a question of 1–500 characters.');
+ function passages(u,documentId){
   const selected=documentId===undefined||documentId===null?docs(read(),u):[get(u,documentId)];
-  const q=[...new Set(terms(query))];
-  if(!q.length)return {query,results:[],notice:'No searchable terms. Try a more specific question.'};
   const chunks=[];
   for(const d of selected){
    const lines=d.text.split('\n');let start=0;
@@ -40,8 +37,13 @@ export function createLibrary({read,write,fail,now=Date.now}){
     }else{const text=lines.slice(start,end).join('\n');if(text.trim())chunks.push({documentId:d.id,title:d.title,startLine:start+1,endLine:end,offset:0,text});start=end;}
    }
   }
-  const ranked=rank(chunks,query);
+  return chunks;
+ }
+ function search(u,query,documentId){
+  if(typeof query!=='string'||!query.trim()||query.length>500)fail(400,'Enter a question of 1–500 characters.');
+  if(!terms(query).length)return {query,results:[],notice:'No searchable terms. Try a more specific question.'};
+  const ranked=rank(passages(u,documentId),query);
   return {query,results:ranked.map((c,i)=>({...c,ref:'S'+(i+1)})),notice:ranked.length?'Local BM25 lexical retrieval; excerpts are exact source text, not generated answers.':'No sufficiently matching source excerpts. Try a more specific question.'};
  }
- return {list,add,get,remove,search,update,exportAll};
+ return {list,add,get,remove,search,passages,update,exportAll};
 }

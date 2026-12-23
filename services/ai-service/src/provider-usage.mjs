@@ -1,8 +1,9 @@
 const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
 export function parseUsage(provider,raw){
  const v=provider==='gemini'?raw?.usageMetadata:raw?.usage;
- const input=provider==='gemini'?v?.promptTokenCount:v?.input_tokens;
- const output=provider==='gemini'?v?.candidatesTokenCount:v?.output_tokens;
+ const embedding=provider==='openai'&&raw?.object==='list'&&Array.isArray(raw?.data)&&raw.data.every(x=>x?.object==='embedding');
+ const input=provider==='gemini'?v?.promptTokenCount:embedding?v?.prompt_tokens:v?.input_tokens;
+ const output=provider==='gemini'?v?.candidatesTokenCount:embedding?0:v?.output_tokens;
  if(!valid(input)||!valid(output))return null;
  // Anthropic reports cached input separately; Gemini thinking can be billed as output.
  const extraInput=provider==='claude'?[v.cache_creation_input_tokens??0,v.cache_read_input_tokens??0]:[];

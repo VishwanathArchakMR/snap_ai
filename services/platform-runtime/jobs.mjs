@@ -62,3 +62,15 @@ export async function search(db,workspace,query,embedding){
  FROM ranked WHERE lexical_score>0 OR semantic_score>=0.25 ORDER BY score DESC,document_id,ordinal LIMIT 5`,[workspace,query,vector(embedding)]);
  return result.rows;
 }
+
+export async function rankTransient(db,body){
+ if(!Array.isArray(body?.vectors)||body.vectors.length<1||body.vectors.length>15||!Array.isArray(body.lexicalRanks)||body.lexicalRanks.length!==body.vectors.length||body.lexicalRanks.some(n=>n!==null&&(!Number.isInteger(n)||n<1||n>5)))throw Error('Invalid transient rank request.');
+ const query=vector(body.query),vectors=body.vectors.map(vector);
+ const rows=(await db.query(`WITH candidates AS (
+ SELECT ordinality::int-1 AS idx,1-(value::vector <=> $1::vector) similarity,($3::int[])[ordinality::int] lexical_rank
+ FROM unnest($2::text[]) WITH ORDINALITY AS t(value,ordinality)
+ ), ranked AS (SELECT *,row_number() OVER(ORDER BY similarity DESC,idx) semantic_rank FROM candidates)
+ SELECT idx FROM ranked WHERE similarity>=0.25 OR lexical_rank IS NOT NULL
+ ORDER BY (CASE WHEN similarity>=0.25 THEN 1.0/(60+semantic_rank) ELSE 0 END)+(CASE WHEN lexical_rank IS NOT NULL THEN 1.0/(60+lexical_rank) ELSE 0 END) DESC,idx LIMIT 5`,[query,vectors,body.lexicalRanks])).rows;
+ return {indices:rows.map(r=>r.idx)};
+}

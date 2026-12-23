@@ -1,3 +1,4 @@
+import {semanticPreviewValid} from '../semantic-search.mjs';
 export async function learning({writes,req,path,json,bodyOf,user,accounts,now,session}){
       if(path?.startsWith('/api/v1/learning/')){
         if(!user)return json(403,{error:'Sign in to use private flashcards.'});
@@ -11,8 +12,8 @@ export async function learning({writes,req,path,json,bodyOf,user,accounts,now,se
         if(action==='from-source'){
           const preview=session.value.libraryPreview;
           if(!preview||preview.id!==body.previewId||preview.expires<=current)return json(409,{error:'Search preview expired or replaced.'});
-          const fresh=accounts.library.search(user.id,preview.query,preview.documentId);
-          if(JSON.stringify(fresh.results)!==JSON.stringify(preview.results))return json(409,{error:'Sources changed. Search again.'});
+          const fresh=preview.sourceDigest?semanticPreviewValid(accounts.library,user.id,preview):JSON.stringify(accounts.library.search(user.id,preview.query,preview.documentId).results)===JSON.stringify(preview.results);
+          if(!fresh)return json(409,{error:'Sources changed. Search again.'});
           const source=preview.results.find(x=>x.ref===body.ref);
           if(!source)return json(404,{error:'Source excerpt not found.'});
           if(body.save!==true)return json(400,{error:'Approve saving this source as a flashcard.'});

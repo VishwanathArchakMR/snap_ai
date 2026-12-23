@@ -1,11 +1,12 @@
 import {randomBytes} from 'node:crypto';
 import {selectProvider,providerConsent,generate} from '../providers.mjs';
 import {extractDocument} from '../document-extract.mjs';
+import {semanticConfigured,semanticSearch,semanticPreviewValid} from '../semantic-search.mjs';
 export async function library({writes,req,path,json,bodyOf,user,accounts,now,session,access,env,fetchImpl,work}){
       if(path?.startsWith('/api/v1/library/')){
         if(!user)return json(403,{error:'Sign in to use your private document library.'});
         const action=path.slice('/api/v1/library/'.length);
-        if(req.method==='GET'&&action==='list')return json(200,{documents:accounts.library.list(user.id)});
+        if(req.method==='GET'&&action==='list')return json(200,{documents:accounts.library.list(user.id),semanticConfigured:semanticConfigured(env)});
         if(req.method==='GET'&&action==='export')return json(200,accounts.library.exportAll(user.id));
         if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer','update','extract','save-extraction'].includes(action))return json(404,{error:'Not found.'});
         const body=await bodyOf(action==='extract'?2800000:action==='add'?400000:8192);
@@ -41,17 +42,25 @@ export async function library({writes,req,path,json,bodyOf,user,accounts,now,ses
         if(action==='get')return json(200,accounts.library.get(user.id,body.id));
         if(action==='delete'){session.value.libraryPreview=null;return json(200,{documents:accounts.library.remove(user.id,body.id)});}
         if(action==='search'){
-          const result=accounts.library.search(user.id,body.query,body.documentId);
+          session.value.libraryPreview=null;
+          let result;
+          if(body.mode==='hybrid'){
+            const release=work.acquire(user.id,'semantic-search');
+            try{result=await semanticSearch(accounts.library,user.id,body,{env,fetchImpl});
+              if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+              if(!semanticPreviewValid(accounts.library,user.id,result))return json(409,{error:'Sources changed. Search again.'});
+            }finally{release();}
+          }else result=accounts.library.search(user.id,body.query,body.documentId);
           const previewId=randomBytes(16).toString('hex');
-          session.value.libraryPreview={id:previewId,expires:current+5*60000,query:result.query,documentId:body.documentId,results:result.results};
+          session.value.libraryPreview={id:previewId,expires:current+5*60000,query:result.query,documentId:body.documentId,results:result.results,...(result.sourceDigest?{sourceDigest:result.sourceDigest}:{})};
           return json(200,{...result,previewId});
         }
         const preview=session.value.libraryPreview;
         if(!preview||preview.id!==body.previewId||preview.expires<=current)return json(409,{error:'Search preview expired or replaced. Search again.'});
         if(!preview.results.length)return json(400,{error:'No source excerpts to send.'});
         const provider=selectProvider(body.provider);providerConsent(provider,body.consent,body.consentProvider);
-        const fresh=accounts.library.search(user.id,preview.query,preview.documentId);
-        if(JSON.stringify(fresh.results)!==JSON.stringify(preview.results))return json(409,{error:'Sources changed. Search again.'});
+        const fresh=preview.sourceDigest?semanticPreviewValid(accounts.library,user.id,preview):JSON.stringify(accounts.library.search(user.id,preview.query,preview.documentId).results)===JSON.stringify(preview.results);
+        if(!fresh)return json(409,{error:'Sources changed. Search again.'});
         const release=work.acquire(user.id,'grounded-answer');
         session.value.libraryPreview=null;
         try{

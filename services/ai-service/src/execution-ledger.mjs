@@ -1,5 +1,5 @@
 import {randomBytes} from 'node:crypto';
-export const workKinds=Object.freeze(['vision','chat','planner','document','grounded-answer']);
+export const workKinds=Object.freeze(['vision','chat','planner','document','grounded-answer','semantic-search']);
 const HOUR=3600000;
 // Only operational metadata: no prompts, images, answers, provider credentials,
 // session tokens, conversation identifiers or request bodies.
