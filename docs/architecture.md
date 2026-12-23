@@ -63,3 +63,7 @@ The in-process work coordinator now obtains an admission ID from the persistent 
 ## Phase 27: first cross-service intelligence integration
 
 The existing library calls the platform's transient PostgreSQL cosine ranking API with a separate least-privilege ranking credential. Embeddings are generated only after explicit user approval, and raw source text never enters the platform database. Exact excerpts are reconstructed in the existing backend and source digests protect answer/card previews against deletion or edits. Local retrieval remains the default. The new optional Docker network connects the ranker and pilot on one private host without exposing the databases or broad operator credentials. See [platform runtime integration](platform-runtime.md). Full account/authentication migration remains outstanding.
+
+## Phase 28: account infrastructure and provider reliability
+
+See [account infrastructure](account-infrastructure.md). The async encrypted PostgreSQL migration repository preserves account metadata and splits ordered domain records; imports/restores reconcile exact state. Existing serving persistence remains SQLite. Optional Redis-backed pilot authentication is connected to the existing backend; transient UI state and rate limits remain process-local. Persistent account usage, estimated-spend thresholds and per-provider circuit breakers are implemented, not live billing or distributed execution.

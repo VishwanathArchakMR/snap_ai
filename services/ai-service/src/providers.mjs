@@ -50,7 +50,7 @@ export async function generate({provider='openai',task='chat',instructions,messa
   body={model:c.model,max_tokens:maxTokens,system:instructions,messages:messages.map((m,i)=>({role:m.role,content:[{type:'text',text:m.text},...(parts&&i===last?[{type:'image',source:{type:'base64',media_type:parts.mime,data:parts.data}}]:[])]}))};
  }
  let response,result;
- try{response=await fetchImpl(url,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(30000),body:JSON.stringify(body)});if(!response.ok)throw Error('provider status');result=await response.json();}catch{throw new ProviderError(502,'Selected AI provider unavailable. No fallback attempted.');}
+ try{response=await fetchImpl(url,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(30000),body:JSON.stringify(body)});if(!response.ok)throw Error('provider status');result=await response.json();}catch(error){if(error instanceof ProviderError)throw error;throw new ProviderError(502,'Selected AI provider unavailable. No fallback attempted.');}
  let blocks;
  if(provider==='openai')blocks=(Array.isArray(result?.output)?result.output:[]).flatMap(x=>x?.type==='message'&&Array.isArray(x.content)?x.content:[]).filter(x=>x?.type==='output_text');
  else if(provider==='gemini')blocks=(Array.isArray(result?.candidates?.[0]?.content?.parts)?result.candidates[0].content.parts:[]).filter(x=>x?.thought!==true);

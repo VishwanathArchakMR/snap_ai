@@ -136,7 +136,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 24. Persistent admission quotas, interrupted-work recovery and account-scoped operational history (all seven CI jobs passed).
 25. Durable chat request claims and retry-safe web/Android submission (all seven CI jobs passed).
 26. Asynchronous PostgreSQL/Redis platform runtime, leased indexing jobs, hybrid search, provider usage accounting, monitoring and test billing (all eight CI jobs passed; separate staging runtime).
-27. Consent-gated semantic library integration with transient PostgreSQL ranking, web/Android UI and cross-service tests (CI pending).
+27. Consent-gated semantic library integration with transient PostgreSQL ranking, web/Android UI and cross-service tests (all eight CI jobs passed).
+28. Encrypted PostgreSQL migration repository, optional Redis-backed pilot authentication, provider circuit breakers and per-account cost thresholds (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 
@@ -165,3 +166,5 @@ Expensive operations now reserve a persisted hourly admission before starting an
 ## Platform infrastructure staging
 
 [Platform runtime guide](docs/platform-runtime.md) documents the new asynchronous PostgreSQL/Redis/pgvector runtime, worker, monitoring and test billing. This is a separate staging stack, not a migrated version of the current mobile/web app. Keep real user data out until migration/security acceptance passes.
+
+[Account infrastructure and migration guide](docs/account-infrastructure.md) — opt-in shared authentication and reversible PostgreSQL snapshot migration, not a serving database cutover.

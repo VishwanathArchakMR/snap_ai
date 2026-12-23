@@ -88,3 +88,7 @@ A durable admission ledger records metadata before expensive operations and mark
 ## Platform staging status
 
 See [platform runtime](platform-runtime.md). The optional staging stack adds tested-by-CI database and queue infrastructure, Redis session APIs, pgvector retrieval and Stripe test-mode processing, but does not migrate or replace existing app data or authentication. Use synthetic data only and retain the private beta deployment. Live commercial launch, billing integration, managed TLS/cloud provisioning, full operational/security review and data migration remain blockers.
+
+## Account infrastructure progress
+
+See [account infrastructure](account-infrastructure.md) for the new PostgreSQL migration repository, optional Redis session identity and provider spend thresholds. Full database cutover, public auth, distributed rate limiting, actual deployment, live payment and legal acceptance remain blocked. Do not mark the entire release checklist complete.

@@ -4,6 +4,8 @@ services:
     environment:
       SNAP_PLATFORM_RANK_TOKEN: "${SNAP_PLATFORM_RANK_TOKEN:?Set the same distinct ranking token as platform}"
       SNAP_PLATFORM_RANK_TRANSPORT: private-compose
+      SNAP_SHARED_AUTH_TOKEN: "${SNAP_SHARED_AUTH_TOKEN:-}"
+      SNAP_PLATFORM_AUTH_TRANSPORT: private-compose
     networks:
       default: {}
       ranking: {}

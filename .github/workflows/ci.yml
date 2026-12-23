@@ -168,6 +168,7 @@ jobs:
       - run: docker compose -f deploy/platform/compose.yaml up -d --build --wait runtime worker prometheus
       - run: node deploy/platform/smoke.mjs
       - run: node deploy/platform/library-integration.mjs
+      - run: node deploy/platform/auth-integration.mjs
       - run: curl -fsS http://127.0.0.1:9090/-/ready
       - if: failure()
         run: docker compose -f deploy/platform/compose.yaml logs --tail 100
