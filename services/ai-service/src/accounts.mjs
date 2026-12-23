@@ -107,7 +107,7 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   }
   function exportAccount(user){
     const u=userFor(user),social=state.community||{posts:[],messages:[],reports:[]};
-    return structuredClone({version:1,exportedAt:new Date(now()).toISOString(),username:u.username,preferences:u.preferences||{categories:[]},conversations:u.conversations,assistant:u.assistant||{notes:[],tasks:[],receipts:[]},progress:u.progress||[],documents:u.documents||[],cards:u.cards||[],wellness:u.wellness||null,recentOperations:executionLedger.recent(user),community:{profile:u.social||null,posts:social.posts.filter(p=>p.author===user).map(({id,text,at})=>({id,text,at})),sentMessages:social.messages.filter(m=>m.from===user).map(({id,to,text,at})=>({id,to,text,at}))}});
+    return structuredClone({version:1,exportedAt:new Date(now()).toISOString(),username:u.username,preferences:u.preferences||{categories:[]},conversations:u.conversations,assistant:u.assistant||{notes:[],tasks:[],receipts:[]},progress:u.progress||[],documents:u.documents||[],cards:u.cards||[],wellness:u.wellness||null,recentOperations:executionLedger.recent(user),providerUsage:u.providerUsageMonths||{},community:{profile:u.social||null,posts:social.posts.filter(p=>p.author===user).map(({id,text,at})=>({id,text,at})),sentMessages:social.messages.filter(m=>m.from===user).map(({id,to,text,at})=>({id,to,text,at}))}});
   }
   function removeAccount(user){userFor(user);const next=structuredClone(state);next.users=next.users.filter(u=>u.id!==user);removeCommunityAccount(next,user);forgetExecutionAccount(next,user);commit(next);}
   const social=community({read:()=>state,write:commit,fail,now});

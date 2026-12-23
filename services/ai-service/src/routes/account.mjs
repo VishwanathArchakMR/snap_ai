@@ -1,4 +1,8 @@
 export async function account({req,path,json,bodyOf,user,accounts,access,res,work}){
+      if(req.method==='GET'&&path==='/api/v1/account/usage'){
+        if(!user)return json(403,{error:'Sign in to a persistent account first.'});
+        return json(200,accounts.providerLedger.snapshot(user.id));
+      }
       if(req.method==='GET'&&path==='/api/v1/account/operations'){
         if(!user)return json(403,{error:'Sign in to a persistent account first.'});
         return json(200,{windowMinutes:60,operations:accounts.executionLedger.recent(user.id),notice:'Settled means execution ended, not that it succeeded. Interrupted work is never replayed automatically. Admission counts are not provider billing.'});

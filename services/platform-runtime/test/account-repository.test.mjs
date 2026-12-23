@@ -12,7 +12,9 @@ test('encrypted SQLite to normalized PostgreSQL snapshot and back, exact data re
  await assert.rejects(accountRepository(db,{id,key:sqliteKey}).load(),/authentication failed/);
  await assert.rejects(repo.initialize(state));
  const rows=(await db.query('SELECT domain,payload FROM account_snapshot_records WHERE snapshot_id=$1',[id])).rows;assert.ok(rows.some(r=>r.domain==='conversations'));assert.ok(rows.every(r=>!r.payload.includes('private question')&&!r.payload.includes('TCP reliability')));
- const next=structuredClone(state);next.users[0].conversations[0].title='Changed';assert.equal((await repo.commit(0,next)).revision,1);await assert.rejects(repo.commit(0,state),/Stale/);
+ const next=structuredClone(state);next.users[0].conversations[0].title='Changed';
+ // Exercise every record partition, including empty collections and unknown extension fields.
+ Object.assign(next.users[0],{cards:[{id:'synthetic-card',front:'question',back:'answer'}],progress:[{id:'synthetic-goal'}],social:{name:'Private profile'},assistant:{notes:[{id:'n',text:'private note'}],tasks:[{id:'t',done:false}],receipts:[],extra:'preserve'},wellness:{activityGoal:30,days:[{date:'2026-12-23',activityMinutes:15}]},futureField:{v:1}});assert.equal((await repo.commit(0,next)).revision,1);await assert.rejects(repo.commit(0,state),/Stale/);
  const latest=await repo.load();openPartitioned(restore,{key:sqliteKey,initialState:latest.state}).close();assert.deepEqual(readPartitioned(restore,sqliteKey),next);
  const restored=createStore({dir:restore,storage:'sqlite-partitioned',key:sqliteKey});assert.equal(restored.authenticate('alice','test-password-123456').id,user.id);restored.close();
  await db.query("DELETE FROM account_snapshot_records WHERE snapshot_id=$1 AND domain='conversations'",[id]);await assert.rejects(repo.load(),/integrity/);

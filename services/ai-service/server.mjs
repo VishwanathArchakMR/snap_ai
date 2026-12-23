@@ -3,6 +3,8 @@ import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
+import {AsyncLocalStorage} from 'node:async_hooks';
+import {costLimits,checkUsageBudget,createProviderGuard} from './src/provider-guard.mjs';
 import {InputError} from './src/analysis/vision.mjs';
 import {LocalVisionError,localCapabilities} from './src/analysis/local-vision.mjs';
 import {createAccess} from './src/access.mjs';
@@ -22,20 +24,28 @@ import {RequestError,authenticatedBody,createBodyBudget} from './src/http/reques
 
 export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const settings=launchSettings(env),capacity=executionLimit(env);
-  priceCatalog(env);
+  const prices=priceCatalog(env),budgets=costLimits(env),guard=createProviderGuard({now}),principal=new AsyncLocalStorage();
   const limit=hourlyLimit??settings.hourlyLimit;
   const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
-  const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env,accounts.providerLedger.record);
+  const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env,(provider,delta)=>accounts.providerLedger.record(provider,delta,principal.getStore()));
   const upstreamFetch=fetchImpl;
   // All provider adapters (including the planner) use this one response boundary.
   fetchImpl=async(url,opts)=>{
-    const response=await upstreamFetch(url,opts);
-    if(!response.ok)return response;
     const endpoint=new URL(url),provider=({'api.openai.com':'openai','generativelanguage.googleapis.com':'gemini','api.anthropic.com':'claude'})[endpoint.hostname];
-    if(!provider)return response;
+    if(!provider)return upstreamFetch(url,opts);
     const model=provider==='gemini'?decodeURIComponent(endpoint.pathname.split('/').at(-1).split(':')[0]):JSON.parse(opts.body).model;
-    return {ok:response.ok,status:response.status,json:async()=>{const data=await response.json();providerUsage.record(provider,model,data);return data;}};
+    const price=prices.get(provider+':'+model),owner=principal.getStore();
+    checkUsageBudget(accounts.providerLedger.snapshot(),budgets.global,price);
+    if(owner)checkUsageBudget(accounts.providerLedger.snapshot(owner),budgets.account,price);
+    const finish=guard.begin(provider);
+    let response;
+    try{response=await upstreamFetch(url,opts);}catch(e){finish('transient');throw e;}
+    if(!response.ok){finish(response.status===429||response.status>=500?'transient':'other');return response;}
+    return {ok:response.ok,status:response.status,json:async()=>{
+      let data;try{data=await response.json();}catch(e){finish('transient');throw e;}
+      finish('success');providerUsage.record(provider,model,data);return data;
+    }};
   };
   const ledger=accounts.executionLedger;
   try{ledger.recover();}catch(e){accounts.close();throw e;}
@@ -56,7 +66,7 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
     const path=req.url?.split('?')[0];
     if(req.method==='GET'&&path==='/health')return json(200,{status:'ok',releaseMode:settings.mode,inviteRequired:settings.mode==='closed-beta',visionConfigured:providerCapabilities(env).some(p=>p.vision),localEngines:localCapabilities(env),providers:providerCapabilities(env),documentExtractionConfigured:!!env.SNAP_DOCUMENT_PYTHON});
     if(req.method==='GET'&&path==='/ready')return json(accounts.ready()?200:503,{status:accounts.ready()?'ready':'unavailable'});
-    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot(),providerUsage:providerUsage.snapshot(),monthlyProviderUsage:accounts.providerLedger.snapshot()});
+    if(req.method==='GET'&&path==='/metrics')return json(200,{...metrics.snapshot(),execution:work.snapshot(),requestBodies:bodies.snapshot(),storage:accounts.storageStats(),usageLedger:ledger.snapshot(),providerUsage:providerUsage.snapshot(),monthlyProviderUsage:accounts.providerLedger.snapshot(),providerHealth:guard.snapshot()});
     if(req.method==='GET'&&assets.has(path)){
       try{const [file,type]=assets.get(path);const data=await readFile(new URL(file,root));res.writeHead(200,{'Content-Type':type});res.end(data);}catch{json(500,{error:'UI unavailable.'});}return;
     }
@@ -95,7 +105,7 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user,bodyOf=authenticatedBody(req,session,access,bodies.read,accounts.ready);
-      return await dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,rankFetchImpl,now,work,writes});
+      return await principal.run(user?.id,()=>dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,rankFetchImpl,now,work,writes}));
     }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;
