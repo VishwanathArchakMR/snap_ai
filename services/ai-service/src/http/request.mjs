@@ -13,7 +13,7 @@ export async function readJson(req,limit){
 export function authenticatedBody(req,session,access,read=readJson,ready=()=>true){
  return async limit=>{
   const body=await read(req,limit);
-  const current=access.session(req.headers.cookie);
+  const current=access.validate?await access.validate(req.headers.cookie):access.session(req.headers.cookie);
   if(!current||current.id!==session.id)throw new RequestError(401,'Session expired.');
   if(!ready())throw new RequestError(503,'Account storage unavailable. Contact the operator.');
   return body;

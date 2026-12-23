@@ -14,7 +14,7 @@ export async function conversations({req,path,json,bodyOf,user,accounts,access,r
           if(work.busy)return json(409,{error:'Wait for active analysis to finish.'});
           if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
           if(!accounts.authenticate(user.username,body.password)){access.reject();return json(401,{error:'Invalid password.'});}
-          accounts.removeAccount(user.id);access.logoutUser(user.id);
+          accounts.removeAccount(user.id);await access.logoutUser(user.id);
           res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
           return json(200,{deleted:true});
         }
@@ -48,7 +48,7 @@ export async function conversations({req,path,json,bodyOf,user,accounts,access,r
           try{
             if(key!==undefined)accounts.claimChat(user.id,cid,key,fingerprint);
             const answer=await reply({message:body.message,messages:conversation.messages,consent:body.consent,evidence:conversation.evidence,image:body.image,provider:body.provider,consentProvider:body.consentProvider},{env,fetchImpl});
-            if(!access.session(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
+            if(!await access.validate(req.headers.cookie))return json(401,{error:'Session expired; reply not saved.'});
             return json(200,accounts.append(user.id,cid,body.message.trim()+(body.image!==undefined?'\n[Image attached to this turn; image bytes not retained.]':''),answer,selectProvider(body.provider),key));
           }finally{release();}
         }

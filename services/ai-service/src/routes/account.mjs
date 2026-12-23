@@ -22,7 +22,7 @@ export async function account({req,path,json,bodyOf,user,accounts,access,res,wor
         }
         if(work.busy)return json(409,{error:'Wait for active analysis to finish.'});
         if(body.password===body.newPassword)return json(400,{error:'Choose a different password.'});
-        accounts.changePassword(user.id,body.newPassword);access.logoutUser(user.id);
+        accounts.changePassword(user.id,body.newPassword);await access.logoutUser(user.id);
         res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
         return json(200,{changed:true});
       }

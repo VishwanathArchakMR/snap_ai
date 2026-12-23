@@ -18,7 +18,7 @@ export async function assistant({writes,req,path,json,bodyOf,user,accounts,now,s
             const release=work.acquire(user.id,'planner');
             try{plan=await proposePlan(body.goal,{env,fetchImpl,now});}finally{release();}
           }else plan=accounts.assistant.plan(body.goal);
-          if(!access.session(req.headers.cookie))return json(401,{error:'Session expired.'});
+          if(!await access.validate(req.headers.cookie))return json(401,{error:'Session expired.'});
           if(session.value.planRevision!==revision)return json(409,{error:'Plan replaced or cancelled.'});
           session.value.pendingPlan={...plan,expires:now()+5*60000};
           return json(200,plan);

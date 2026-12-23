@@ -8,6 +8,7 @@ import {costLimits,checkUsageBudget,createProviderGuard} from './src/provider-gu
 import {InputError} from './src/analysis/vision.mjs';
 import {LocalVisionError,localCapabilities} from './src/analysis/local-vision.mjs';
 import {createAccess} from './src/access.mjs';
+import {sharedAccess} from './src/shared-access.mjs';
 import {launchSettings} from './src/launch-settings.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {telemetry} from './src/telemetry.mjs';
@@ -22,12 +23,12 @@ const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js'
 const root=new URL('../../apps/snap-ai-web/mvp/',import.meta.url);
 import {RequestError,authenticatedBody,createBodyBudget} from './src/http/request.mjs';
 
-export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
+export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetch,authFetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const settings=launchSettings(env),capacity=executionLimit(env);
   const prices=priceCatalog(env),budgets=costLimits(env),guard=createProviderGuard({now}),principal=new AsyncLocalStorage();
   const limit=hourlyLimit??settings.hourlyLimit;
-  const access=createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)});
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
+  let access;try{access=sharedAccess(createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)}),accounts,env,{fetchImpl:authFetchImpl,now});}catch(e){accounts.close();throw e;}
   const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env,(provider,delta)=>accounts.providerLedger.record(provider,delta,principal.getStore()));
   const upstreamFetch=fetchImpl;
   // All provider adapters (including the planner) use this one response boundary.
@@ -78,8 +79,8 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
         if(!access.allowed())return json(429,{error:'Too many authentication attempts.'});
         const recovered=accounts.recover(body.username,body.recoveryCode,body.newPassword);
         if(!recovered){access.reject();return json(401,{error:'Invalid recovery credentials.'});}
-        access.logoutUser(recovered.id);
-        const old=access.session(req.headers.cookie);if(old)access.logout(old.id);
+        await access.logoutUser(recovered.id);
+        await access.logoutCookie(req.headers.cookie);
         res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
         return json(200,{recovered:true});
       }
@@ -88,20 +89,18 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
         if(!access.allowed())return json(429,{error:'Too many login attempts. Try later.'});
         const user=accounts.authenticate(body.username,body.password);
         if(!user){access.reject();return json(401,{error:'Invalid username or password.'});}
-        const old=access.session(req.headers.cookie);if(old)access.logout(old.id);
-        const out=access.issue(user);
+        const out=await access.issueWithSession(user,req.headers.cookie);
         if(out.status!==200)return json(out.status,{error:'Too many active sessions.'});
         res.setHeader('Set-Cookie','snap_session='+out.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+out.maxAge);
         return json(200,{authenticated:true,user});
       }
       if(req.method==='POST'&&path==='/api/v1/login'){
-        const body=await publicBody(req,2048),out=access.login(body.code);
+        const body=await publicBody(req,2048),out=await access.loginWithSession(body.code,req.headers.cookie);
         if(out.status!==200)return json(out.status,{error:out.status===429?'Too many attempts or sessions. Try later.':'Invalid access code.'});
-        const old=access.session(req.headers.cookie);if(old)access.logout(old.id);
         res.setHeader('Set-Cookie','snap_session='+out.id+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+out.maxAge);
         return json(200,{authenticated:true});
       }
-      const session=access.session(req.headers.cookie);
+      const session=await access.validate(req.headers.cookie);
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user,bodyOf=authenticatedBody(req,session,access,bodies.read,accounts.ready);

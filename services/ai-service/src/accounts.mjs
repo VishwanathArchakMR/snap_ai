@@ -58,6 +58,7 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
     if(!timingSafeEqual(candidate,u?Buffer.from(u.passwordHash,'hex'):Buffer.alloc(64))||!u)return null;
     return {id:u.id,username:u.username};
   }
+  function sessionIdentity(id){const u=lookup(state,id);return u?{id:u.id,username:u.username,epoch:digest(u.salt+':'+u.passwordHash)}:null;}
   function createConversation(user,title,evidence=null){
     const u=userFor(user);
     if(u.conversations.length>=20)fail(409,'Conversation limit reached. Delete an old conversation.');
@@ -118,5 +119,5 @@ export function createStore({dir,now=Date.now,storage='json',key}={}){
   const wellness=createWellness({read:()=>state,write:commit,fail,now});
   const executionLedger=createExecutionLedger({read:()=>state,write:commit,now});
   const providerLedger=createProviderLedger({read:()=>state,write:commit,now});
-  return {providerLedger,executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,createConversation,list,get,append,chatRequest,claimChat,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
+  return {providerLedger,executionLedger,wellness,learning,library,progress,assistant,register,issueInvite,revokeInvite,createRecovery,recover,authenticate,sessionIdentity,createConversation,list,get,append,chatRequest,claimChat,renameConversation,remove,removeAccount,changePassword,exportAccount,getPreferences,setPreferences,social,ready:database.ready,close:database.close,storageStats:database.stats};
 }

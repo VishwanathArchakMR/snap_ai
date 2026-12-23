@@ -14,12 +14,13 @@ export function createAccess({passcode, now=Date.now, ttl=8*60*60*1000, hourlyLi
   }
   function allowed(){prune();return failures.length<5;}
   function reject(){failures.push(now());}
-  function login(code) {
+  function checkCode(code) {
     prune();
     if(failures.length>=5)return {status:429};
     if(typeof code!=='string'||code.length>256||!timingSafeEqual(expected,hash(code))){failures.push(now());return {status:401};}
-    return issue();
+    return {status:200};
   }
+  function login(code){const checked=checkCode(code);return checked.status===200?issue():checked;}
   function session(cookie='') {
     prune();
     const id=cookie.split(';').map(s=>s.trim()).find(s=>s.startsWith('snap_session='))?.slice(13);
@@ -28,5 +29,5 @@ export function createAccess({passcode, now=Date.now, ttl=8*60*60*1000, hourlyLi
   }
   function charge(account='guest'){prune();if(calls.length>=hourlyLimit||calls.filter(c=>c.account===account).length>=accountHourlyLimit)return false;calls.push({account,at:now()});return true;}
   function remember(s,result,question){s.history.unshift({id:randomBytes(12).toString('hex'),at:new Date(now()).toISOString(),mode:result.mode,metadata:result.metadata,answer:result.answer?.slice(0,8000)??null,question:question.slice(0,500),notice:result.notice});s.history.length=Math.min(s.history.length,20);}
-  return {login,issue,allowed,reject,session,charge,remember,logout:id=>sessions.delete(id),logoutUser:user=>{for(const [id,s] of sessions)if(s.user?.id===user)sessions.delete(id);}};
+  return {login,checkCode,issue,allowed,reject,session,charge,remember,logout:id=>sessions.delete(id),logoutUser:user=>{for(const [id,s] of sessions)if(s.user?.id===user)sessions.delete(id);}};
 }

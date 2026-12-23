@@ -1,7 +1,7 @@
 export async function history({req,path,json,bodyOf,session,access,res}){
       if(req.method==='GET'&&path==='/api/v1/history')return json(200,{items:session.value.history});
       if(req.method==='POST'&&path==='/api/v1/logout'){
-        await bodyOf(2048);access.logout(session.id);
+        await bodyOf(2048);await access.logout(session.id);
         res.setHeader('Set-Cookie','snap_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
         return json(200,{authenticated:false});
       }
