@@ -27,3 +27,20 @@ Optional SNAP_MONTHLY_BUDGET_MICRO_USD and SNAP_ACCOUNT_BUDGET_MICRO_USD gate fu
 ## Acceptance boundaries
 
 CI uses disposable keys and synthetic data. No public deployment or production account data migration has been performed. Next steps: serving database integration, distributed rate limits, scoped durable jobs, billing reconciliation, release and legal gates.
+
+## Phase 29: opt-in PostgreSQL serving
+
+The existing application can now use `SNAP_STORAGE=postgres` in **pilot mode only**. Import a stopped SQLite source into a new snapshot using the migration tool above, retain the original separately, then point the backend at the snapshot with `DATABASE_URL`, `SNAP_POSTGRES_SNAPSHOT_ID` and `SNAP_POSTGRES_DATA_KEY`. Use an empty local directory; startup refuses a directory containing a legacy store. Node 22 and the platform runtime's installed `pg` dependency are required. The Docker pilot image includes the runtime dependency; for a host-run backend install dependencies in `services/platform-runtime`. The database schema and snapshot must exist before startup. The PostgreSQL worker uses one dedicated connection with a session advisory lock, and rejects another serving writer. It loads the authenticated snapshot on startup, commits the existing domain operations through the asynchronous repository, and waits for a verified durable transaction before returning success. The compatibility bridge blocks the HTTP event loop during database operations (15-second bounded wait); the whole snapshot is rewritten on each commit. This is intentionally a bounded private pilot, not the final asynchronous multi-instance architecture. A failed/uncertain commit disables the repository; inspect the latest database revision before restarting or retrying. Do not use the offline import/commit tools concurrently with a serving writer. No automatic retries. The closed-beta gate continues requiring encrypted SQLite until the new mode passes further operational acceptance. Preserve the latest state when rolling back (restore a fresh SQLite copy, never revert to an old source after new writes).
+
+With shared authentication enabled, six domain write-limit buckets now use atomic Redis rolling windows (30 requests per account per domain per minute) and revalidate session identity after the rate check. Login failure throttles, execution leases and temporary preview state remain local. Model suggestions exclude open provider circuits and support `SNAP_ROUTING_POLICY=cost|latency|quality`. Latency uses process-local observed provider response times with at least three successful samples per candidate, not model-specific benchmarks. Quality requires `SNAP_MODEL_EVALUATIONS_JSON`, an operator-supplied array of provider/model/task/score (0–1)/samples (at least 20) records from comparable evaluations. Missing evidence falls back to the existing comparable cost order, not fabricated scores. Explicit provider selection and consent remain mandatory.
+
+## Verified backup and operator report
+
+For PostgreSQL snapshots, set `SNAP_BACKUP_DATA_KEY` to a distinct protected encryption key. From the repo root:
+
+```sh
+node services/platform-runtime/tool/snapshot-ops.mjs status
+node services/platform-runtime/tool/snapshot-ops.mjs backup /protected/backup-new-directory
+```
+
+The status command reports only aggregate counts and revision. Backup uses a repeatable-read transaction, creates a new encrypted partitioned SQLite copy, reopens and reconciles the exact state, then writes a verification receipt with revision and file SHA-256. No plaintext intermediate export is written. A backup lacking `verified.json` is not accepted. A protected scheduler can invoke this command using a unique destination each run; no scheduler, remote backup storage or retention policy is provisioned. Keep keys separately, protect backup copies, monitor failures and test restoration into an isolated deployment. The command does not back up separate platform workspace/index/billing tables or Redis; managed replication, full disaster recovery and cross-store reconciliation remain pending.

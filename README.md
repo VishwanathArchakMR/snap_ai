@@ -137,7 +137,8 @@ Private text documents, OCR/analysis import, exact source retrieval and consent-
 25. Durable chat request claims and retry-safe web/Android submission (all seven CI jobs passed).
 26. Asynchronous PostgreSQL/Redis platform runtime, leased indexing jobs, hybrid search, provider usage accounting, monitoring and test billing (all eight CI jobs passed; separate staging runtime).
 27. Consent-gated semantic library integration with transient PostgreSQL ranking, web/Android UI and cross-service tests (all eight CI jobs passed).
-28. Encrypted PostgreSQL migration repository, optional Redis-backed pilot authentication, provider circuit breakers and per-account cost thresholds (CI pending).
+28. Encrypted PostgreSQL migration repository, optional Redis-backed pilot authentication, provider circuit breakers and per-account cost thresholds (all eight CI jobs passed).
+29. Opt-in PostgreSQL serving, shared Redis domain write limits, evidence-aware model suggestions and verified encrypted backup tooling (CI pending).
 
 Most scaffold files, model checkpoints, remaining mobile platform code, microservices and infrastructure remain unimplemented. Use the dedicated deploy/pilot/compose.yaml rather than the old full-stack Makefile or Compose commands. The small synthetic shape classifier is trained; no general-purpose model has been trained or scale-tested.
 

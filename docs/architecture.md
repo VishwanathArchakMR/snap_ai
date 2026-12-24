@@ -67,3 +67,7 @@ The existing library calls the platform's transient PostgreSQL cosine ranking AP
 ## Phase 28: account infrastructure and provider reliability
 
 See [account infrastructure](account-infrastructure.md). The async encrypted PostgreSQL migration repository preserves account metadata and splits ordered domain records; imports/restores reconcile exact state. Existing serving persistence remains SQLite. Optional Redis-backed pilot authentication is connected to the existing backend; transient UI state and rate limits remain process-local. Persistent account usage, estimated-spend thresholds and per-provider circuit breakers are implemented, not live billing or distributed execution.
+
+## Phase 29: serving PostgreSQL pilot
+
+The existing domain services can opt into PostgreSQL via a synchronous compatibility adapter backed by a dedicated worker and exclusive advisory lock. It preserves durable commit-before-response behavior and the original encryption format of the PostgreSQL snapshot repository. The bridge blocks during database transactions and rewrites snapshot records, so it remains single-writer and is not suitable for unrestricted production scaling. Shared Redis domain rate limits, configurable evidence-based provider recommendations and verified encrypted snapshot backups are added. [Account infrastructure guide](account-infrastructure.md).

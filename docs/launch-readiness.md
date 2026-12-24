@@ -92,3 +92,7 @@ See [platform runtime](platform-runtime.md). The optional staging stack adds tes
 ## Account infrastructure progress
 
 See [account infrastructure](account-infrastructure.md) for the new PostgreSQL migration repository, optional Redis session identity and provider spend thresholds. Full database cutover, public auth, distributed rate limiting, actual deployment, live payment and legal acceptance remain blocked. Do not mark the entire release checklist complete.
+
+## Phase 29 release boundary
+
+An optional PostgreSQL serving pilot now exists; production closed-beta configuration continues using encrypted SQLite. The new PostgreSQL mode needs measured latency/memory, migration/restore drills on the actual deployment and a native asynchronous domain repository before multi-instance serving. Redis domain write limits and provider routing policies are opt-in. The backup command verifies a consistent account snapshot; no scheduled off-host backup or managed disaster recovery is configured. Actual cloud infrastructure, device tests, legal policies and commercial payment approval remain release blockers.
