@@ -1,6 +1,6 @@
 import {capabilities,routeIntent} from '../hub.mjs';
 import {AccountError} from '../accounts.mjs';
-export async function hub({req,path,json,bodyOf,user,accounts,env}){
+export async function hub({req,path,json,bodyOf,user,accounts,env,providerHealth}){
       if(path==='/api/v1/hub/overview'&&req.method==='GET'){
         const caps=capabilities(env);
         if(!user)return json(200,{account:false,capabilities:caps,day:null,progress:null});
@@ -10,7 +10,7 @@ export async function hub({req,path,json,bodyOf,user,accounts,env}){
       }
       if(path==='/api/v1/hub/route'&&req.method==='POST'){
         const body=await bodyOf(4096);
-        return json(200,routeIntent(body,env,(status,message)=>{throw new AccountError(status,message);}));
+        return json(200,routeIntent(body,env,(status,message)=>{throw new AccountError(status,message);},providerHealth?.()||{}));
       }
   return json(404,{error:'Not found.'});
 }

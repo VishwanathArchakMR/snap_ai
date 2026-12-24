@@ -13,7 +13,7 @@ import {launchSettings} from './src/launch-settings.mjs';
 import {createStore,AccountError} from './src/accounts.mjs';
 import {telemetry} from './src/telemetry.mjs';
 import {createUsageMetrics,priceCatalog} from './src/provider-usage.mjs';
-import {ProviderError,providerCapabilities} from './src/providers.mjs';
+import {ProviderError,providerCapabilities,routingPolicy} from './src/providers.mjs';
 import {ExtractionError} from './src/document-extract.mjs';
 import {dispatch} from './src/routes/index.mjs';
 import {createExecution,executionLimit} from './src/execution.mjs';
@@ -25,6 +25,7 @@ import {RequestError,authenticatedBody,createBodyBudget} from './src/http/reques
 
 export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetch,authFetchImpl=fetch,passcode=env.SNAP_ACCESS_CODE||randomBytes(24).toString('hex'),now=Date.now,hourlyLimit,dataDir,storage=env.SNAP_STORAGE||'json',log=env.SNAP_LOG_JSON==='1',logWrite}={}) {
   const settings=launchSettings(env),capacity=executionLimit(env);
+  routingPolicy(env);
   const prices=priceCatalog(env),budgets=costLimits(env),guard=createProviderGuard({now}),principal=new AsyncLocalStorage();
   const limit=hourlyLimit??settings.hourlyLimit;
   const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY,env});
@@ -104,7 +105,7 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
       if(req.method==='GET'&&path==='/api/v1/session')return json(200,{authenticated:!!session,user:session?.value.user||null});
       if(!session)return json(401,{error:'Sign in with your local access code.'});
       const user=session.value.user,bodyOf=authenticatedBody(req,session,access,bodies.read,accounts.ready);
-      return await principal.run(user?.id,()=>dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,rankFetchImpl,now,work,writes}));
+      return await principal.run(user?.id,()=>dispatch({req,res,path,json,bodyOf,user,session,accounts,access,settings,env,fetchImpl,rankFetchImpl,now,work,writes,providerHealth:guard.snapshot}));
     }catch(e){if(!res.headersSent&&!res.destroyed)json(e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError?e.status:e instanceof InputError?400:502,{error:e instanceof RequestError||e instanceof AccountError||e instanceof LocalVisionError||e instanceof ProviderError||e instanceof ExtractionError||e instanceof InputError?e.message:'Analysis unavailable. Try again.'});}
   });
   server.maxConnections=128;

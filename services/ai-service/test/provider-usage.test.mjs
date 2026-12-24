@@ -15,3 +15,14 @@ test('routing suggests only configured models, compares costs only with a full p
  assert.equal(suggestProvider(env,'chat'),'openai');assert.equal(suggestProvider({...env,SNAP_MODEL_PRICES_JSON:JSON.stringify(prices)},'chat'),'gemini');assert.equal(suggestProvider(env,'vision'),undefined);
  assert.throws(()=>priceCatalog({SNAP_MODEL_PRICES_JSON:JSON.stringify([prices[0],prices[0]])}),/Duplicate/);
 });
+
+test('routing excludes open circuits and uses only complete comparable quality or latency evidence',()=>{
+ const env={OPENAI_API_KEY:'x',SNAP_CHAT_MODEL:'a',GEMINI_API_KEY:'x',SNAP_GEMINI_CHAT_MODEL:'b',SNAP_ROUTING_POLICY:'latency'};
+ const health={openai:{available:true,successes:5,latencyMs:900},gemini:{available:true,successes:4,latencyMs:200}};
+ assert.equal(suggestProvider(env,'chat',health),'gemini');
+ assert.equal(suggestProvider(env,'chat',{...health,gemini:{...health.gemini,available:false}}),'openai');
+ assert.equal(suggestProvider(env,'chat',{...health,gemini:{...health.gemini,successes:1}}),'openai');
+ const quality={...env,SNAP_ROUTING_POLICY:'quality',SNAP_MODEL_EVALUATIONS_JSON:JSON.stringify([{provider:'openai',model:'a',task:'chat',score:.7,samples:30},{provider:'gemini',model:'b',task:'chat',score:.9,samples:30}])};
+ assert.equal(suggestProvider(quality,'chat',health),'gemini');assert.equal(suggestProvider(quality,'chat',{openai:{available:false},gemini:{available:false}}),undefined);
+ assert.throws(()=>suggestProvider({...quality,SNAP_MODEL_EVALUATIONS_JSON:'[{"provider":"openai","model":"a","task":"chat","score":0.5,"samples":1}]'},'chat'));
+});

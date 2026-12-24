@@ -14,11 +14,28 @@ function configured(env,id,task){
 export function providerCapabilities(env){
  return PROVIDERS.map(id=>({id,chat:!!configured(env,id,'chat'),vision:!!configured(env,id,'vision')}));
 }
-export function suggestProvider(env,task){
- const prices=priceCatalog(env);
- const candidates=PROVIDERS.flatMap(id=>{const c=configured(env,id,task);return c?[{id,cost:estimateMicroUsd({input:2000,output:700},prices.get(id+':'+c.model))}]:[];});
- // Only compare estimated costs when every candidate has an operator-supplied price.
+export function routingPolicy(env){
+ const mode=env.SNAP_ROUTING_POLICY||'cost';if(!['cost','latency','quality'].includes(mode))throw Error('Invalid routing policy.');
+ const raw=env.SNAP_MODEL_EVALUATIONS_JSON||'[]';
+ if(typeof raw!=='string'||raw.length>16000)throw Error('Invalid model evaluations.');
+ const rows=JSON.parse(raw),scores=new Map();
+ if(!Array.isArray(rows)||rows.length>100)throw Error('Invalid model evaluations.');
+ for(const x of rows){
+  if(!PROVIDERS.includes(x?.provider)||typeof x.model!=='string'||! /^[a-zA-Z0-9._-]{1,150}$/.test(x.model)||!['chat','vision'].includes(x.task)||!Number.isFinite(x.score)||x.score<0||x.score>1||!Number.isInteger(x.samples)||x.samples<20)throw Error('Invalid model evaluation.');
+  const k=x.provider+':'+x.model+':'+x.task;if(scores.has(k))throw Error('Duplicate model evaluation.');scores.set(k,x.score);
+ }
+ return {mode,scores};
+}
+export function suggestProvider(env,task,health={}){
+ const prices=priceCatalog(env),{mode,scores}=routingPolicy(env);
+ const candidates=PROVIDERS.flatMap(id=>{
+  const c=configured(env,id,task),h=health[id];if(!c||h?.available===false)return [];
+  return [{id,cost:estimateMicroUsd({input:2000,output:700},prices.get(id+':'+c.model)),quality:scores.get(id+':'+c.model+':'+task),latency:h?.successes>=3&&Number.isFinite(h.latencyMs)?h.latencyMs:null}];
+ });
+ // Use only comparable evidence. A missing measurement is not a low score.
  if(candidates.length&&candidates.every(c=>c.cost!==null))candidates.sort((a,b)=>a.cost-b.cost);
+ if(mode==='latency'&&candidates.every(c=>c.latency!==null))candidates.sort((a,b)=>a.latency-b.latency);
+ if(mode==='quality'&&candidates.every(c=>c.quality!==undefined))candidates.sort((a,b)=>b.quality-a.quality);
  return candidates[0]?.id;
 }
 export function selectProvider(value='openai'){

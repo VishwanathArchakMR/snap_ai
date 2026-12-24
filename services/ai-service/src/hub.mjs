@@ -4,7 +4,7 @@ export function capabilities(env){
  const local=localCapabilities(env),providers=providerCapabilities(env);
  return {ocr:local.ocr,classification:local.classification,cloudVision:providers.some(p=>p.vision),chat:providers.some(p=>p.chat),planner:!!(env.OPENAI_API_KEY&&(env.SNAP_PLANNER_MODEL||env.SNAP_CHAT_MODEL||env.SNAP_VISION_MODEL))};
 }
-export function routeIntent(body,env,fail){
+export function routeIntent(body,env,fail,health={}){
  if(typeof body.goal!=='string'||!body.goal.trim()||body.goal.length>500)fail(400,'Enter a request of 1–500 characters.');
  const goal=body.goal.trim(),q=goal.toLowerCase(),caps=capabilities(env);
  const result=(destination,reason,extra={})=>({destination,reason,input:goal,method:'local-rules',requiresAccount:['chat','assistant','progress','community','library','learning','wellness'].includes(destination),...extra});
@@ -15,12 +15,12 @@ export function routeIntent(body,env,fail){
   const text=/\b(ocr|extract text|read text|scan document|scan receipt)\b/.test(q);
   const classify=/\b(identify|classify|recognize|what object)\b/.test(q);
   const engine=text&&caps.ocr?'ocr':classify&&caps.classification?'classification':caps.cloudVision?'cloud':'metadata';
-  return result('vision',engine==='metadata'?'No semantic vision engine is configured. You can inspect metadata or configure an engine.':'Open visual understanding with a suggested processing engine.',{engine,requiresCloudConsent:engine==='cloud',...(engine==='cloud'?{provider:suggestProvider(env,'vision')}:{})});
+  return result('vision',engine==='metadata'?'No semantic vision engine is configured. You can inspect metadata or configure an engine.':'Open visual understanding with a suggested processing engine.',{engine,requiresCloudConsent:engine==='cloud',...(engine==='cloud'?{provider:suggestProvider(env,'vision',health)}:{})});
  }
  if(/\b(wellness journal|activity log|log exercise|log activity|sleep log|log sleep|meal journal|meal log|log meals|log meal)\b/.test(q))return result('wellness','Record your own activity, sleep or meal notes privately. No AI or diagnosis.');
  if(/\b(habit|habits|fitness|workout|walking|exercise|progress|check.in|daily goal|track my|nutrition)\b/.test(q))return result('progress','Track a self-chosen personal habit or goal. This does not generate medical or nutrition advice.');
  if(/\b(community|social feed|direct message|post to|connect with)\b/.test(q))return result('community','Open the opt-in community. Nothing is shared automatically.');
  if(/\b(plan my|make a checklist|create a task|organize my|schedule my|to.do|reminder)\b/.test(q))return result('assistant',caps.planner?'Prepare a suggested plan; consent and approval remain required.':'Local commands are available; free-form AI planning needs a configured provider.',{planner:caps.planner?'cloud':'local'});
  if(/\b(find guide|troubleshoot|troubleshooting|wifi|router|local guide)\b/.test(q))return result('discover','Search the local editorial guide catalogue.');
- return result('chat',caps.chat?'Continue in conversational AI. Nothing is sent until you explicitly consent.':'Conversational AI requires a configured provider. Local guides and tools remain available.',{provider:suggestProvider(env,'chat')});
+ return result('chat',caps.chat?'Continue in conversational AI. Nothing is sent until you explicitly consent.':'Conversational AI requires a configured provider. Local guides and tools remain available.',{provider:suggestProvider(env,'chat',health)});
 }
