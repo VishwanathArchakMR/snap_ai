@@ -2,9 +2,11 @@ import {randomBytes} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync,renameSync,unlinkSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {openSQLite,SQLITE_FILE,validateState} from './sqlite-store.mjs';
+import {openPostgres} from './postgres-store.mjs';
 import {openPartitioned,PARTITION_FILE} from './partitioned-store.mjs';
 export const storageFile=storage=>({json:'accounts.json',sqlite:SQLITE_FILE,'sqlite-partitioned':PARTITION_FILE})[storage];
-export function openRepository({dir,storage='json',key}={}){
+export function openRepository({dir,storage='json',key,env=process.env}={}){
+ if(storage==='postgres')return openPostgres(dir,env);
  if(!['json','sqlite','sqlite-partitioned'].includes(storage))throw Error('Unsupported SNAP_STORAGE.');
  if(key&&storage==='json')throw Error('SNAP_DATA_KEY requires SQLite storage.');
  if(dir&&storage!=='sqlite-partitioned'&&existsSync(join(dir,PARTITION_FILE)))throw Error('Partitioned SQLite store exists; select sqlite-partitioned or migrate offline.');

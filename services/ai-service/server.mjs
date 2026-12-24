@@ -27,7 +27,7 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
   const settings=launchSettings(env),capacity=executionLimit(env);
   const prices=priceCatalog(env),budgets=costLimits(env),guard=createProviderGuard({now}),principal=new AsyncLocalStorage();
   const limit=hourlyLimit??settings.hourlyLimit;
-  const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY});
+  const accounts=createStore({dir:dataDir,now,storage,key:env.SNAP_DATA_KEY,env});
   let access;try{access=sharedAccess(createAccess({passcode,now,hourlyLimit:limit,accountHourlyLimit:Math.min(limit,settings.accountHourlyLimit)}),accounts,env,{fetchImpl:authFetchImpl,now});}catch(e){accounts.close();throw e;}
   const metrics=telemetry({log,write:logWrite}),providerUsage=createUsageMetrics(env,(provider,delta)=>accounts.providerLedger.record(provider,delta,principal.getStore()));
   const upstreamFetch=fetchImpl;

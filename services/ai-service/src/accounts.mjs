@@ -20,8 +20,8 @@ const token=()=>randomBytes(32).toString('hex');
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const validToken=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const dummySalt='00000000000000000000000000000000';
-export function createStore({dir,now=Date.now,storage='json',key}={}){
-  const database=openRepository({dir,storage,key});
+export function createStore({dir,now=Date.now,storage='json',key,env=process.env}={}){
+  const database=openRepository({dir,storage,key,env});
   let state=database.state;
   function commit(next){database.commit(next);state=next;}
   const lookup=(state,user)=>state.users.find(x=>x.id===user);
