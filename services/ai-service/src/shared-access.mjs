@@ -47,5 +47,6 @@ export function sharedAccess(local,accounts,env,{fetchImpl=fetch,now=Date.now}={
  }
  async function logout(id){if(valid(id)){await remote({action:'revoke',id});ephemeral.delete(id);}}
  async function logoutUser(id){await remote({action:'revoke-user',userId:id});for(const [token,s] of ephemeral)if(s.user?.id===id)ephemeral.delete(token);}
- return {...local,validate,issueWithSession,loginWithSession:async(code,cookie)=>{const checked=local.checkCode(code);return checked.status===200?issueWithSession(null,cookie):checked;},logout,logoutUser,logoutCookie:async cookie=>logout(tokenOf(cookie))};
+ async function allowWrite(group,userId,cookie){const out=await remote({action:'write-limit',group,userId});if(typeof out.allowed!=='boolean')throw new RequestError(503,'Shared write limit unavailable.');const current=await validate(cookie);if(current?.value.user?.id!==userId)throw new RequestError(401,'Session expired.');return out.allowed;}
+ return {...local,validate,allowWrite,issueWithSession,loginWithSession:async(code,cookie)=>{const checked=local.checkCode(code);return checked.status===200?issueWithSession(null,cookie):checked;},logout,logoutUser,logoutCookie:async cookie=>logout(tokenOf(cookie))};
 }

@@ -20,8 +20,21 @@ for _,k in ipairs(keys) do
  end
 end
 return 1`;
+const WRITE_GROUPS=new Set(['library','assistant','wellness','learning','progress','community']);
+const RATE=`local now=redis.call('TIME')
+local ms=tonumber(now[1])*1000+math.floor(tonumber(now[2])/1000)
+redis.call('ZREMRANGEBYSCORE',KEYS[1],'-inf',ms-60000)
+if redis.call('ZCARD',KEYS[1])>=30 then return 0 end
+redis.call('ZADD',KEYS[1],ms,ARGV[1])
+redis.call('PEXPIRE',KEYS[1],60000)
+return 1`;
 export function pilotAuth(redis){
  return async body=>{
+  if(body.action==='write-limit'){
+   if(!accountId(body.userId)||!WRITE_GROUPS.has(body.group))throw Error('Invalid write bucket.');
+   const k=prefix+'write:'+body.group+':'+body.userId;
+   const allowed=await redis.eval(RATE,{keys:[k],arguments:[randomBytes(16).toString('hex')]});return {allowed:allowed===1};
+  }
   if(body.action==='issue'){
    const user=body.user;
    if(user!==null&&(!accountId(user?.id)||typeof user.username!=='string'||! /^[a-z0-9][a-z0-9_-]{2,31}$/.test(user.username)||!valid(user.epoch)))throw Error('Invalid session identity.');

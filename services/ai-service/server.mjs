@@ -51,7 +51,7 @@ export function createServer({env=process.env,fetchImpl=fetch,rankFetchImpl=fetc
   const ledger=accounts.executionLedger;
   try{ledger.recover();}catch(e){accounts.close();throw e;}
   const work=createExecution({limit:capacity,ledger:{admit:(principal,kind)=>ledger.admit(principal,kind,{globalLimit:limit,accountLimit:Math.min(limit,settings.accountHourlyLimit)}),settle:ledger.settle}});
-  const writes=createWriteLimits({now}),bodies=createBodyBudget();
+  const writes=access.allowWrite?{allow:access.allowWrite}:createWriteLimits({now}),bodies=createBodyBudget();
   const publicBody=async(req,limit)=>{const body=await bodies.read(req,limit);if(!accounts.ready())throw new RequestError(503,'Account storage unavailable. Contact the operator.');return body;};
   const server=http.createServer({requestTimeout:40000,headersTimeout:10000,maxHeaderSize:16384},async(req,res)=>{
     metrics.attach(req,res);

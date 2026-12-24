@@ -11,7 +11,7 @@ export async function library({writes,req,path,json,bodyOf,user,accounts,now,ses
         if(req.method!=='POST'||!['add','from-analysis','get','delete','search','answer','update','extract','save-extraction'].includes(action))return json(404,{error:'Not found.'});
         const body=await bodyOf(action==='extract'?2800000:action==='add'?400000:8192);
         const current=now();
-        if(!writes.allow('library',user.id))return json(429,{error:'Library request limit reached.'});
+        if(!await writes.allow('library',user.id,req.headers.cookie))return json(429,{error:'Library request limit reached.'});
         if(action==='extract'){
           if(body.localProcess!==true)return json(400,{error:'Approve local document processing first.'});
           const release=work.acquire(user.id,'document');

@@ -8,7 +8,7 @@ export async function learning({writes,req,path,json,bodyOf,user,accounts,now,se
         if(req.method!=='POST'||!['add','delete','due','review','from-source','edit'].includes(action))return json(404,{error:'Not found.'});
         const body=await bodyOf(16384);
         const current=now();
-        if(!writes.allow('learning',user.id))return json(429,{error:'Learning request limit reached.'});
+        if(!await writes.allow('learning',user.id,req.headers.cookie))return json(429,{error:'Learning request limit reached.'});
         if(action==='from-source'){
           const preview=session.value.libraryPreview;
           if(!preview||preview.id!==body.previewId||preview.expires<=current)return json(409,{error:'Search preview expired or replaced.'});
